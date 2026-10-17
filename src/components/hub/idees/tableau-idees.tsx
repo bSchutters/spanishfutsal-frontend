@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import FormulaireEvenement, { type EtatFormulaire } from "@/components/hub/calendrier/formulaire-evenement";
+import { useCleFiche } from "@/components/hub/fenetre";
 import { Etiquette } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -60,6 +61,7 @@ export default function TableauIdees({
     const demande = Number(parametres.get("idee"));
     return Number.isInteger(demande) && demande > 0 ? demande : null;
   });
+  const cleDetail = useCleFiche(detailId);
   const [formulaire, setFormulaire] = useState<EtatFormulaireIdee | null>(null);
   const [planification, setPlanification] = useState<{ ideeId: number; etat: EtatFormulaire } | null>(null);
   const [enCours, lancer] = useTransition();
@@ -238,7 +240,7 @@ export default function TableauIdees({
       ) : null}
 
       <DetailIdee
-        key={detailId ?? "aucune"}
+        key={cleDetail}
         id={detailId}
         membres={membres}
         peutEditer={peutEditer}

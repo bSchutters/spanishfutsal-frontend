@@ -150,6 +150,33 @@
   animation: reveal-up 560ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+/*
+ * Le lecteur du direct (live-dialog.tsx), un `dialog` natif : il passait d'un
+ * coup de rien au plein ecran. Il entre en fondu depuis 96 %, et son fond
+ * s'assombrit avec lui. Pas de sortie : le lecteur est demonte a la
+ * fermeture, ce qui coupe le son sur-le-champ.
+ */
+.lecteur-direct {
+  transition:
+    opacity 250ms var(--ease-out-strong),
+    scale 250ms var(--ease-out-strong);
+}
+
+.lecteur-direct::backdrop {
+  transition: opacity 250ms var(--ease-out-strong);
+}
+
+@starting-style {
+  .lecteur-direct[open] {
+    opacity: 0;
+    scale: 0.96;
+  }
+
+  .lecteur-direct[open]::backdrop {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal-up {
     animation: none;

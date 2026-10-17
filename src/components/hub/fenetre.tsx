@@ -1,7 +1,21 @@
 "use client";
 
+import { useState } from "react";
+
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+
+/**
+ * La cle d'une fiche ouverte par un identifiant. Elle change a chaque
+ * ouverture, pour que la fiche reparte de zero, mais pas a la fermeture :
+ * une cle `id ?? "aucune"` remontait la fiche a ce moment-la, qui disparaissait
+ * d'un coup au lieu de jouer sa sortie.
+ */
+export function useCleFiche(id: number | null) {
+  const [suivi, setSuivi] = useState({ id, cle: 0 });
+  if (id !== suivi.id) setSuivi({ id, cle: id === null ? suivi.cle : suivi.cle + 1 });
+  return suivi.cle;
+}
 
 /**
  * Les fenetres du Hub : au centre de l'ecran, plus de panneau glisse depuis

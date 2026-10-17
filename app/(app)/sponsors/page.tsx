@@ -279,7 +279,7 @@ export default async function Sponsors() {
             <Button
               asChild
               size="lg"
-              className="shrink-0 transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-[0.97]"
+              className="shrink-0"
             >
               <Link href="/contact">Devenir sponsor</Link>
             </Button>

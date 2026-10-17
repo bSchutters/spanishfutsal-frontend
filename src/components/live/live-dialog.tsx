@@ -88,7 +88,7 @@ export default function LiveDialog() {
         if (e.target === cadre.current) close();
       }}
       aria-label={`${enDirect ? "Diffusion en direct" : "Replay"}, ${lecture.affiche}`}
-      className="m-auto w-[min(96vw,1120px)] rounded-xl bg-spanish-bg-dark p-0 text-white backdrop:bg-black/80"
+      className="lecteur-direct m-auto w-[min(96vw,1120px)] rounded-xl bg-spanish-bg-dark p-0 text-white backdrop:bg-black/80"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
         {/* La pastille du direct vit dans la barre du lecteur, ou elle est a sa
