@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 import { Separator } from "../ui/separator";
 import { getSponsors, sponsorLinks } from "@/lib/getSponsors";

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 import BoxModule from "../layout/boxModule";
 import { Button } from "../ui/button";

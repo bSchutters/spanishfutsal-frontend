@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 
 /**
  * Ou va le blason par rapport au nom, par palier de largeur.
