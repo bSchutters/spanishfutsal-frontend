@@ -141,6 +141,23 @@ const nextConfig: NextConfig = {
     // et se voyait servir la variante 3840. Les deux bannieres plein ecran
     // (accueil et /a-propos) sont concernees, elles pesaient 291 Ko.
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 2560, 3072, 3840],
+    // Duree de vie d'une image transformee dans le cache de Vercel : la plus
+    // grande de cette valeur et du Cache-Control de l'image d'origine. Les
+    // medias de Vercel Blob arrivent avec `s-maxage=300`, la duree retenue
+    // etait donc le defaut de Next 16, 4 heures. Passe ce delai, la visite
+    // suivante relance la transformation, comptee comme une nouvelle. Une
+    // vingtaine de photos et de logos, a plusieurs tailles, retransformes
+    // jusqu'a six fois par jour : le quota du plan Hobby (5 000 par mois) a ete
+    // epuise le 03/12/2026, et les tailles absentes du cache repondaient 402,
+    // le visiteur voyait le texte alternatif a la place de la photo.
+    //
+    // 31 jours, la valeur que conseille Vercel : chaque variante n'est plus
+    // transformee qu'une fois par mois. Contrepartie : un fichier remplace sans
+    // changer d'adresse peut garder son ancienne version jusqu'a 31 jours.
+    // Payload donne une nouvelle adresse a chaque envoi (suffixe -1, -2 quand
+    // le nom existe deja), le cas ne se presente donc qu'en touchant au Blob a
+    // la main.
+    minimumCacheTTL: 2678400,
     // Depuis Next 16, toute image locale doit correspondre a un motif declare
     // ici, et une query string est refusee sauf mention explicite. Les fichiers
     // de public/ n'en ont jamais. `/api/media/file/**` ne sert plus qu'en
