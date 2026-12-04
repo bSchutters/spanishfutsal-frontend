@@ -1,5 +1,5 @@
 import { Separator } from "@/components/ui/separator";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import { Metadata } from "next";
 
 import { OG_IMAGE, SITE_URL } from "@/lib/site";

@@ -1,7 +1,7 @@
 import React from "react";
 import BoxModule from "../layout/boxModule";
 import { Skeleton } from "../ui/skeleton";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 
 const PlayerLoader = () => {
   return (

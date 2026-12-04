@@ -7,7 +7,7 @@ import { useRankingStore } from "@/store/useRankingStore";
 import { useSeasonStore } from "@/store/useSeasonStore";
 import SeasonSelector from "@/components/season-selector";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import { useEffect, useCallback } from "react";
 
 export default function ClassementClient({

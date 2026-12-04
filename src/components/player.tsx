@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import { useEffect, useId, useRef, useState } from "react";
 import { libelleStaff, surLaFeuille, type Poste } from "@/lib/postes";
 import BoxModule from "./layout/boxModule";

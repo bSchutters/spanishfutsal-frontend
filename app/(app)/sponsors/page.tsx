@@ -1,6 +1,6 @@
 import { Globe, Mail, Music2 } from "lucide-react";
 import { Metadata } from "next";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";

@@ -18,7 +18,7 @@ import {
   MapPinned,
   Trophy,
 } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 import { useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";

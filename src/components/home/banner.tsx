@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 
 export default function Banner() {
   return (
