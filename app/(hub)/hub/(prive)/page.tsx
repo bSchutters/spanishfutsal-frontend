@@ -79,7 +79,7 @@ export default async function AccueilHub({ searchParams }: { searchParams: Promi
         </Link>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
         {blocs.calendrier ? (
           <Panneau titre="Prochain match">
             {accueil.prochainMatch ? (

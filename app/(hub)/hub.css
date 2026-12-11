@@ -173,3 +173,35 @@ html.hub .attente-hub {
     opacity: 0;
   }
 }
+
+/*
+ * Une grille sans colonnes declarees (une seule colonne sur telephone) donne a
+ * sa colonne la largeur de son contenu le plus long : un titre de match fait
+ * pour etre tronque poussait alors tout le bloc hors de l'ecran. La colonne
+ * implicite prend ici la largeur disponible, et rien de plus.
+ */
+html.hub .grid {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+/*
+ * L'app installee sur iPhone, barre d'etat translucide : iOS annonce une
+ * fenetre plus courte que l'ecran, de la hauteur de la barre d'etat, et le
+ * gabarit accroche aux quatre bords s'arretait avant le bas, laissant une
+ * bande vide sous les onglets. Deux parades, sans effet ailleurs :
+ * - le gabarit fait au moins la hauteur que l'unite dvh annonce, juste dans
+ *   ce cas-la ;
+ * - la page est rallongee de la hauteur de la barre d'etat, ce qui amene iOS
+ *   a recalculer sa fenetre a la taille de l'ecran. Elle ne defile pas pour
+ *   autant : rien n'y defile jamais, seul le contenu le fait.
+ */
+html.hub .gabarit-hub {
+  min-height: 100dvh;
+}
+
+@media (display-mode: standalone) {
+  html.hub:has([data-hub-prive]) {
+    min-height: calc(100% + env(safe-area-inset-top));
+    overflow: hidden;
+  }
+}
