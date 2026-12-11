@@ -7,6 +7,7 @@ import { getTeamsIndex } from "@/lib/getTeamsIndex";
 import { ficheDe, type JoueurFiche } from "./fiche";
 import {
   butsDuClub,
+  butsManquants,
   depuisTableauxMatch,
   etatSaisie,
   trierJoueurs,
@@ -45,6 +46,8 @@ export type MatchStats = {
   /** Les buts du club, dans le sens du score. */
   butsClub: number | null;
   nbLignes: number;
+  /** Les buts du score sans auteur sur la feuille ; zero tant qu'elle est vide. */
+  butsManquants: number;
   etat: EtatSaisie;
 };
 
@@ -123,7 +126,10 @@ function matchDe(doc: Doc, contexte: ContexteMatchs): MatchStats {
   const heure = match.time ? /^(\d{2}):(\d{2})/.exec(match.time)?.[0] : undefined;
   const debut = jour ? composerDateHeure(jour, heure ?? "00:00") : null;
   const score = scoreDe(match);
-  const nbLignes = depuisTableauxMatch(doc).length;
+  const lignes = depuisTableauxMatch(doc);
+  const nbLignes = lignes.length;
+  const butsClub = butsDuClub(score, domicile);
+  const manque = nbLignes > 0 ? butsManquants(lignes, butsClub) : 0;
   return {
     id: Number(doc.id),
     lffsId: typeof match.lffs_id === "number" ? match.lffs_id : null,
@@ -133,9 +139,10 @@ function matchDe(doc: Doc, contexte: ContexteMatchs): MatchStats {
     domicile,
     competition: match.serie_reference?.trim() || null,
     score,
-    butsClub: butsDuClub(score, domicile),
+    butsClub,
     nbLignes,
-    etat: etatSaisie({ score, nbLignes }),
+    butsManquants: manque,
+    etat: etatSaisie({ score, nbLignes, butsManquants: manque }),
   };
 }
 

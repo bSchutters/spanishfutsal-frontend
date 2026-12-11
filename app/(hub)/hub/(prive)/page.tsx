@@ -7,6 +7,7 @@ import InvitationInstallation from "@/components/hub/push/invitation-installatio
 import { chargerAccueil } from "@/hub/accueil/donnees";
 import { COULEURS_STATUT, LIBELLES_STATUT } from "@/hub/calendrier/schema";
 import { formaterDateCourte, formaterDateSansAnnee, formaterHeure } from "@/hub/dates";
+import { libelleButsManquants } from "@/hub/joueurs/schema";
 import { exigerAccesHub } from "@/hub/session";
 import { cn } from "@/lib/utils";
 
@@ -157,6 +158,7 @@ export default async function AccueilHub({ searchParams }: { searchParams: Promi
                         </span>
                         <span className="block text-xs text-muted-foreground">
                           {formaterDateCourte(m.debut)} · {m.domicile ? "Domicile" : "Extérieur"}
+                          {m.butsManquants > 0 ? ` · ${libelleButsManquants(m.butsManquants)}` : ""}
                         </span>
                       </span>
                       {m.score ? <Etiquette className="tabular-nums">{m.score}</Etiquette> : null}
@@ -166,7 +168,7 @@ export default async function AccueilHub({ searchParams }: { searchParams: Promi
                 ))}
               </ul>
             ) : (
-              <Rien>Toutes les feuilles des matchs joués sont remplies.</Rien>
+              <Rien>Toutes les feuilles des matchs joués sont complètes.</Rien>
             )}
           </Panneau>
         ) : null}

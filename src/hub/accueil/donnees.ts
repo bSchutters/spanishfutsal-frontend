@@ -123,7 +123,7 @@ export async function chargerAccueil(user: UtilisateurSession, maintenant = new 
     prochainMatch,
     mesPosts: tousLesPosts.filter((p) => p.responsablesIds.includes(Number(user.id))).slice(0, MES_POSTS),
     ideesAVoter,
-    feuillesARemplir: matchs.filter((m) => m.etat === "a_saisir"),
+    feuillesARemplir: matchs.filter((m) => m.etat === "a_saisir" || m.etat === "a_completer"),
     anniversaires: anniversairesDeLaSemaine(effectif, maintenant),
     dernierDirect,
     commandesRecues,
