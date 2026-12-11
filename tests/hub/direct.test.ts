@@ -74,7 +74,10 @@ describe("le registre des modules", () => {
 
     expect(direct?.nom).toBe("Direct");
     expect(direct?.route).toBe("/hub/direct");
-    expect(direct?.navigation).toHaveLength(1);
+    expect(direct?.navigation).toEqual([
+      { nom: "Direct", route: "/hub/direct", icone: "radio" },
+      { nom: "Retard", route: "/hub/direct/retard", icone: "megaphone" },
+    ]);
   });
 
   it("ne donne jamais deux fois la meme cle", () => {

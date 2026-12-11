@@ -4,7 +4,7 @@ import { fluxDEssai } from '@/lib/fluxDEssai'
 import { getMatchs } from '@/lib/getMatchs'
 import { getPayloadClient } from '@/lib/payload'
 import { annonceDepuisParametres, ecrireLAnnonce } from '@/lib/annonceDeRetard'
-import { attenteDuDirect, type AnnonceDeRetard } from '@/lib/attenteDuDirect'
+import { attenteDuDirect, ETIQUETTES_GENRE, type AnnonceDeRetard } from '@/lib/attenteDuDirect'
 import { extraireSalle, getXbotgoLive } from '@/lib/getXbotgoLive'
 import { coupDEnvoi as kickoff, dansLaFenetre } from '@/lib/fenetreDuMatch'
 import { compterLesSpectateurs } from '@/lib/audience'
@@ -225,7 +225,11 @@ export async function GET() {
 
       return attente
         ? NextResponse.json(
-            { live: false, attente: { ...attente, match: affiche }, nextCheckIn: RAPPEL_PENDANT },
+            {
+              live: false,
+              attente: { ...attente, etiquette: ETIQUETTES_GENRE[attente.genre], match: affiche },
+              nextCheckIn: RAPPEL_PENDANT,
+            },
             { headers: CACHE_DIRECT }
           )
         : NextResponse.json({ live: false, nextCheckIn }, { headers })

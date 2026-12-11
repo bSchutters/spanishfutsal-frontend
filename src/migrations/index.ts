@@ -28,6 +28,7 @@ import * as migration_20261008_105929_pack_paiement from './20261008_105929_pack
 import * as migration_20261008_150247_pack_qui_commande from './20261008_150247_pack_qui_commande';
 import * as migration_20261015_124530_pack_paiement from './20261015_124530_pack_paiement';
 import * as migration_20261211_142543_live_annonce_retard from './20261211_142543_live_annonce_retard';
+import * as migration_20261211_152102_live_annonce_genre from './20261211_152102_live_annonce_genre';
 
 export const migrations = [
   {
@@ -178,6 +179,11 @@ export const migrations = [
   {
     up: migration_20261211_142543_live_annonce_retard.up,
     down: migration_20261211_142543_live_annonce_retard.down,
-    name: '20261211_142543_live_annonce_retard'
+    name: '20261211_142543_live_annonce_retard',
+  },
+  {
+    up: migration_20261211_152102_live_annonce_genre.up,
+    down: migration_20261211_152102_live_annonce_genre.down,
+    name: '20261211_152102_live_annonce_genre'
   },
 ];

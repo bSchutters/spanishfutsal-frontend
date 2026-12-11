@@ -4,8 +4,10 @@
  * Les gens arrivent a l'heure annoncee sur les reseaux. Si le coup d'envoi
  * glisse de quelques minutes, ils ne voient rien, concluent a une panne ou a
  * une soiree sans direct, et ne reviennent pas. Le bandeau leur dit donc
- * d'attendre, de lui-meme autour du coup d'envoi, ou avec les mots du club
- * quand quelqu'un a annonce un retard depuis le Hub.
+ * que le live arrive, de lui-meme autour du coup d'envoi, ou avec les mots du
+ * club quand quelqu'un a pose une annonce depuis le Hub. Il ne parle pas de
+ * retard : il dit ce qui vient, pas ce qui a manque. L'annonce sert aussi a
+ * prevenir qu'un match est incertain ou annule.
  *
  * Sans base ni requete : la regle se verifie a sec, et le Hub comme la route
  * du direct lisent les memes bornes.
@@ -21,8 +23,34 @@ export const ATTENTE_APRES_MS = 20 * 60 * 1000;
 
 export const MESSAGE_ANNONCE_MAX = 80;
 
-/** L'annonce de retard reglee dans le Hub, telle que les parametres la gardent. */
+/**
+ * Ce que l'annonce dit : le live arrive, le match est incertain, ou il est
+ * annule. Le premier est celui d'une annonce sans genre.
+ */
+export const GENRES_ANNONCE = ["arrive", "incertain", "annule"] as const;
+export type GenreAnnonce = (typeof GENRES_ANNONCE)[number];
+
+export const LIBELLES_GENRE: Record<GenreAnnonce, string> = {
+  arrive: "Le live arrive",
+  incertain: "Match incertain",
+  annule: "Match annulé",
+};
+
+/** Le petit mot en tete du bandeau, selon ce qu'il annonce. */
+export const ETIQUETTES_GENRE: Record<GenreAnnonce, string> = {
+  arrive: "bientôt en direct",
+  incertain: "info match",
+  annule: "info match",
+};
+
+export function genreDepuis(valeur: unknown): GenreAnnonce {
+  return GENRES_ANNONCE.includes(valeur as GenreAnnonce) ? (valeur as GenreAnnonce) : "arrive";
+}
+
+/** L'annonce reglee dans le Hub, telle que les parametres la gardent. */
 export type AnnonceDeRetard = {
+  /** Ce qu'elle annonce. Absent : le live arrive. */
+  genre?: GenreAnnonce;
   /** La rencontre concernee : l'annonce ne vaut que pour elle. */
   matchId: number | null;
   /** La nouvelle heure prevue, « 22:15 », ou rien. */
@@ -35,6 +63,7 @@ export type Attente = {
   texte: string;
   /** Vrai quand la phrase vient d'une annonce du Hub et non de l'horloge. */
   annonce: boolean;
+  genre: GenreAnnonce;
 };
 
 /** « 22:15 » devient « 22h15 », comme le club l'ecrit partout. */
@@ -42,12 +71,18 @@ export function heureLisible(heure: string): string {
   return heure.slice(0, 5).replace(":", "h");
 }
 
-/** La phrase d'une annonce : les mots du club, sinon l'heure, sinon l'essentiel. */
-export function texteDeLAnnonce(annonce: Pick<AnnonceDeRetard, "heure" | "message">): string {
+/**
+ * La phrase d'une annonce : les mots du club, sinon celle de son genre. Seul
+ * « le live arrive » reprend l'heure : un match incertain ou annule n'en a pas.
+ */
+export function texteDeLAnnonce(annonce: Pick<AnnonceDeRetard, "heure" | "message" | "genre">): string {
   const message = annonce.message?.trim();
   if (message) return message;
-  if (annonce.heure) return `Direct retardé, début vers ${heureLisible(annonce.heure)}`;
-  return "Le direct a un peu de retard";
+  const genre = annonce.genre ?? "arrive";
+  if (genre === "annule") return "Match annulé, pas de live ce soir";
+  if (genre === "incertain") return "Match incertain, plus d'infos bientôt";
+  if (annonce.heure) return `Le live arrive vers ${heureLisible(annonce.heure)}`;
+  return "Le live arrive";
 }
 
 /**
@@ -76,17 +111,17 @@ export function attenteDuDirect({
   annonce: AnnonceDeRetard | null;
 }): Attente | null {
   if (annonce && annonce.matchId === matchId) {
-    return { texte: texteDeLAnnonce(annonce), annonce: true };
+    return { texte: texteDeLAnnonce(annonce), annonce: true, genre: annonce.genre ?? "arrive" };
   }
 
   if (!diffusee) return null;
 
   if (maintenant < coupDEnvoi) {
-    return { texte: `Direct à ${heureLisible(heureDuMatch)}`, annonce: false };
+    return { texte: `Le live arrive à ${heureLisible(heureDuMatch)}`, annonce: false, genre: "arrive" };
   }
 
   if (maintenant < coupDEnvoi + ATTENTE_APRES_MS) {
-    return { texte: "Le direct arrive dans un instant", annonce: false };
+    return { texte: "Le live arrive", annonce: false, genre: "arrive" };
   }
 
   return null;

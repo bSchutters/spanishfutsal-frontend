@@ -6,10 +6,11 @@ import type { Resultat } from "@/hub/actions/evenements";
 import { rencontreAAnnoncer } from "@/hub/direct/annonce";
 import { exigerModule } from "@/hub/session";
 import { ecrireLAnnonce } from "@/lib/annonceDeRetard";
-import { MESSAGE_ANNONCE_MAX, type AnnonceDeRetard } from "@/lib/attenteDuDirect";
+import { GENRES_ANNONCE, MESSAGE_ANNONCE_MAX, type AnnonceDeRetard, type GenreAnnonce } from "@/lib/attenteDuDirect";
 
 /**
- * L'annonce de retard du direct, posee et retiree depuis le Hub.
+ * L'annonce du direct (le live arrive, match incertain, match annule), posee
+ * et retiree depuis le Hub, page Retard.
  *
  * Il faut l'edition sur le module Direct. L'annonce ne s'attache qu'a la
  * rencontre en cours ou a la prochaine, relue ici : le navigateur ne choisit
@@ -21,7 +22,9 @@ const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export async function annoncerLeRetard(saisie: unknown): Promise<Resultat<AnnonceDeRetard>> {
   await exigerModule("live", "edit");
 
-  const { matchId, heure, message } = (saisie ?? {}) as Record<string, unknown>;
+  const { matchId, heure, message, genre } = (saisie ?? {}) as Record<string, unknown>;
+  if (!GENRES_ANNONCE.includes(genre as GenreAnnonce)) return { ok: false, erreur: "Choisissez ce que le bandeau annonce." };
+  const genreLu = genre as GenreAnnonce;
   const heureLue = typeof heure === "string" ? heure.trim() : "";
   const messageLu = typeof message === "string" ? message.trim() : "";
 
@@ -35,7 +38,13 @@ export async function annoncerLeRetard(saisie: unknown): Promise<Resultat<Annonc
     return { ok: false, erreur: "Cette rencontre n'est plus la prochaine. Rechargez la page." };
   }
 
-  const annonce: AnnonceDeRetard = { matchId: rencontre.id, heure: heureLue || null, message: messageLu || null };
+  const annonce: AnnonceDeRetard = {
+    genre: genreLu,
+    matchId: rencontre.id,
+    // L'heure n'a de sens que pour un live qui arrive.
+    heure: genreLu === "arrive" ? heureLue || null : null,
+    message: messageLu || null,
+  };
 
   try {
     await ecrireLAnnonce(annonce);
@@ -43,7 +52,7 @@ export async function annoncerLeRetard(saisie: unknown): Promise<Resultat<Annonc
     return { ok: false, erreur: "L'annonce n'a pas pu être enregistrée." };
   }
 
-  revalidatePath("/hub/direct");
+  revalidatePath("/hub/direct/retard");
   return { ok: true, donnees: annonce };
 }
 
@@ -56,6 +65,6 @@ export async function retirerLAnnonce(): Promise<Resultat> {
     return { ok: false, erreur: "L'annonce n'a pas pu être retirée." };
   }
 
-  revalidatePath("/hub/direct");
+  revalidatePath("/hub/direct/retard");
   return { ok: true };
 }

@@ -2,12 +2,9 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import AnnonceRetard from "@/components/hub/direct/annonce-retard";
 import { EnTetePage, Panneau, Vide } from "@/components/hub/mise-en-page";
 import { formaterDateCourte, formaterHeure } from "@/hub/dates";
-import { annonceEnPlace, rencontreAAnnoncer } from "@/hub/direct/annonce";
 import { listerLesDiffusions, type Diffusion } from "@/hub/direct/donnees";
-import { peutEditer } from "@/hub/droits";
 import { exigerModule } from "@/hub/session";
 
 export const metadata: Metadata = { title: "Direct" };
@@ -71,14 +68,8 @@ function Ligne({ diffusion }: { diffusion: Diffusion }) {
 
 /** Les diffusions passees et ce qu'elles ont rassemble. */
 export default async function PageDirect() {
-  const { user } = await exigerModule("live");
-  // L'annonce de retard s'ecrit : seuls ceux qui ont l'edition la voient.
-  const edition = peutEditer(user, "live");
-  const [diffusions, rencontre] = await Promise.all([
-    listerLesDiffusions(),
-    edition ? rencontreAAnnoncer() : null,
-  ]);
-  const annonce = await annonceEnPlace(rencontre);
+  await exigerModule("live");
+  const diffusions = await listerLesDiffusions();
 
   return (
     <>
@@ -86,16 +77,6 @@ export default async function PageDirect() {
         titre="Direct"
         description="Ce que chaque diffusion a rassemblé, soirée par soirée."
       />
-
-      {edition ? (
-        <AnnonceRetard
-          // Une autre rencontre, une autre annonce : les champs repartent a vide.
-          key={rencontre?.id ?? "aucune"}
-          rencontre={rencontre}
-          quand={rencontre ? `${formaterDateCourte(rencontre.debut)} à ${formaterHeure(rencontre.debut)}` : ""}
-          annonce={annonce}
-        />
-      ) : null}
 
       <Panneau
         titre="Diffusions"

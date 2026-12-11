@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChartColumn, ChevronDown, House, Lightbulb, ListTodo, Radio, Shirt, ShoppingBag, UserRound, Users } from "lucide-react";
+import { CalendarDays, ChartColumn, ChevronDown, House, Lightbulb, ListTodo, Megaphone, Radio, Shirt, ShoppingBag, UserRound, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -49,6 +49,7 @@ const ICONES: Record<IconeNavigation, typeof House> = {
   radio: Radio,
   "shopping-bag": ShoppingBag,
   shirt: Shirt,
+  megaphone: Megaphone,
   user: UserRound,
 };
 

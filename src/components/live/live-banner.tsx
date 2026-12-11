@@ -83,7 +83,11 @@ export default function LiveBanner() {
               // Pas encore de diffusion, mais une rencontre a attendre : la
               // route donne la phrase, le bandeau la montre.
               !data.live && typeof data.attente?.texte === "string"
-                ? { texte: data.attente.texte, match: data.attente.match ?? null }
+                ? {
+                    texte: data.attente.texte,
+                    etiquette: typeof data.attente.etiquette === "string" ? data.attente.etiquette : "bientôt en direct",
+                    match: data.attente.match ?? null,
+                  }
                 : null,
             );
           }
@@ -137,9 +141,10 @@ export default function LiveBanner() {
   const match = live?.match ?? attente?.match ?? null;
   const titre = match ? `${match.homeTeam} - ${match.awayTeam}` : "Match en cours";
 
-  // En attente : le meme bandeau, a la meme place, en ambre et sans bouton.
-  // Il n'y a encore rien a regarder, seulement a savoir que ca vient. Il
-  // passe au rouge de lui-meme a la verification qui trouve la diffusion.
+  // En attente : le meme bandeau, a la meme place, en or et sans bouton.
+  // Il n'y a encore rien a regarder, seulement a savoir que ca vient, ou que
+  // le match est incertain ou annule. Il passe au rouge de lui-meme a la
+  // verification qui trouve la diffusion.
   if (!live && attente) {
     return (
       <div
@@ -149,7 +154,7 @@ export default function LiveBanner() {
       >
         <span className="hidden shrink-0 items-center gap-2 text-xs font-bold uppercase italic sm:flex">
           <span aria-hidden className="size-2 rounded-full bg-spanish-bg-dark-minus" />
-          bientôt en direct
+          {attente.etiquette}
         </span>
 
         <span className="hidden min-w-0 truncate text-sm font-semibold md:block">

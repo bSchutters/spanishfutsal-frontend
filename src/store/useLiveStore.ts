@@ -71,6 +71,8 @@ export function lectureDuDirect(
  */
 export type AttenteDuDirect = {
   texte: string;
+  /** Le petit mot en tete du bandeau : « bientôt en direct », « info match ». */
+  etiquette: string;
   match: LiveMatch | null;
 };
 
