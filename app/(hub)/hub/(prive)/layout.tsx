@@ -54,12 +54,14 @@ export default async function LayoutPrive({ children }: Readonly<{ children: Rea
   ];
 
   return (
-    <div data-hub-prive className="fixed inset-0 flex flex-col md:pl-60">
+    <div data-hub-prive className="gabarit-hub fixed inset-0 flex flex-col md:pl-60">
       {/* Accrochee aux quatre bords de l'ecran plutot que mesuree en dvh :
           l'unite se trompait dans l'app installee sur iPhone et bougeait avec
           les barres du navigateur. L'en-tete, le contenu et la barre d'onglets
           du telephone sont les trois etages de cette colonne : ils se
-          partagent la hauteur reelle, sans rien a deviner ni a reserver. */}
+          partagent la hauteur reelle, sans rien a deviner ni a reserver.
+          `gabarit-hub` (hub.css) rattrape l'app installee sur iPhone, ou ces
+          quatre bords s'arretent avant le bas de l'ecran. */}
       <Navigation
         sections={sections}
         onglets={onglets}
@@ -75,7 +77,7 @@ export default async function LayoutPrive({ children }: Readonly<{ children: Rea
         }
       />
       <RafraichirSession exp={session.exp} />
-      <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-y-contain px-4 pb-4 pt-5 sm:px-6 md:px-8 md:py-6">
+      <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-4 pt-5 sm:px-6 md:px-8 md:py-6">
         {children}
       </main>
     </div>
