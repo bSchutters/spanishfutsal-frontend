@@ -25,14 +25,15 @@ const base = {
 describe("attenteDuDirect", () => {
   it("annonce l'heure avant le coup d'envoi", () => {
     expect(attenteDuDirect({ ...base, maintenant: coupDEnvoi - 10 * MINUTE })).toEqual({
-      texte: "Direct à 22h00",
+      texte: "Le live arrive à 22h00",
       annonce: false,
+      genre: "arrive",
     });
   });
 
   it("fait patienter apres le coup d'envoi", () => {
     expect(attenteDuDirect({ ...base, maintenant: coupDEnvoi + 5 * MINUTE })?.texte).toBe(
-      "Le direct arrive dans un instant",
+      "Le live arrive",
     );
   });
 
@@ -48,7 +49,7 @@ describe("attenteDuDirect", () => {
     const annonce = { matchId: 7, heure: "22:15", message: null };
     expect(
       attenteDuDirect({ ...base, diffusee: false, maintenant: coupDEnvoi + 40 * MINUTE, annonce }),
-    ).toEqual({ texte: "Direct retardé, début vers 22h15", annonce: true });
+    ).toEqual({ texte: "Le live arrive vers 22h15", annonce: true, genre: "arrive" });
   });
 
   it("ignore l'annonce d'une autre rencontre", () => {
@@ -65,7 +66,32 @@ describe("texteDeLAnnonce", () => {
   });
 
   it("a une phrase sans heure ni message", () => {
-    expect(texteDeLAnnonce({ heure: null, message: null })).toBe("Le direct a un peu de retard");
+    expect(texteDeLAnnonce({ heure: null, message: null })).toBe("Le live arrive");
+  });
+
+  it("ne parle jamais de retard", () => {
+    for (const genre of ["arrive", "incertain", "annule"] as const) {
+      expect(texteDeLAnnonce({ genre, heure: "22:15", message: null })).not.toMatch(/retard/i);
+    }
+  });
+
+  it("previent d'un match incertain ou annule, sans heure", () => {
+    expect(texteDeLAnnonce({ genre: "incertain", heure: "22:15", message: null })).toBe(
+      "Match incertain, plus d'infos bientôt",
+    );
+    expect(texteDeLAnnonce({ genre: "annule", heure: "22:15", message: null })).toBe("Match annulé, pas de live ce soir");
+    expect(texteDeLAnnonce({ genre: "annule", heure: null, message: "Match remis au 8 janvier" })).toBe(
+      "Match remis au 8 janvier",
+    );
+  });
+
+  it("garde l'annonce d'un match annule au-dela des 20 minutes", () => {
+    const annonce = { genre: "annule" as const, matchId: 7, heure: null, message: null };
+    expect(attenteDuDirect({ ...base, maintenant: coupDEnvoi + 60 * MINUTE, annonce })).toEqual({
+      texte: "Match annulé, pas de live ce soir",
+      annonce: true,
+      genre: "annule",
+    });
   });
 
   it("ecrit l'heure comme le club", () => {

@@ -1,8 +1,8 @@
-import type { AnnonceDeRetard } from "./attenteDuDirect";
+import { genreDepuis, type AnnonceDeRetard } from "./attenteDuDirect";
 import { getPayloadClient } from "./payload";
 
 /**
- * L'annonce de retard, gardee dans trois champs des parametres.
+ * L'annonce du direct, gardee dans quatre champs des parametres.
  *
  * Elle s'ecrit depuis le Hub et se lit dans la route du direct. Une seule
  * annonce a la fois, attachee a une rencontre : elle ne peut pas deborder sur
@@ -13,6 +13,7 @@ type Parametres = {
   live_delay_match?: number | null;
   live_delay_time?: string | null;
   live_delay_message?: string | null;
+  live_delay_kind?: string | null;
 } | null;
 
 /** L'annonce lue dans les parametres deja charges, ou null s'il n'y en a pas. */
@@ -21,6 +22,7 @@ export function annonceDepuisParametres(parametres: unknown): AnnonceDeRetard | 
   if (!p?.live_delay_match) return null;
 
   return {
+    genre: genreDepuis(p.live_delay_kind),
     matchId: p.live_delay_match,
     heure: p.live_delay_time || null,
     message: p.live_delay_message || null,
@@ -41,6 +43,7 @@ export async function ecrireLAnnonce(annonce: AnnonceDeRetard | null): Promise<v
       live_delay_match: annonce?.matchId ?? null,
       live_delay_time: annonce?.heure ?? null,
       live_delay_message: annonce?.message ?? null,
+      live_delay_kind: annonce ? (annonce.genre ?? "arrive") : null,
     } as never,
   });
 }

@@ -7,17 +7,26 @@ import { Panneau, PastilleStatut, Rien } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { annoncerLeRetard, retirerLAnnonce } from "@/hub/actions/direct";
 import type { RencontreAAnnoncer } from "@/hub/direct/annonce";
-import { MESSAGE_ANNONCE_MAX, texteDeLAnnonce, type AnnonceDeRetard } from "@/lib/attenteDuDirect";
+import {
+  GENRES_ANNONCE,
+  LIBELLES_GENRE,
+  MESSAGE_ANNONCE_MAX,
+  texteDeLAnnonce,
+  type AnnonceDeRetard,
+  type GenreAnnonce,
+} from "@/lib/attenteDuDirect";
 
 /**
- * Annoncer un retard du direct, depuis le bord du terrain.
+ * Regler le bandeau du site, depuis le bord du terrain.
  *
- * Le site fait deja patienter de lui-meme autour du coup d'envoi. Ce panneau
- * sert quand le retard est plus long ou qu'on connait la nouvelle heure : le
- * bandeau du site reprend alors ces mots-la. Deux champs, tous deux
- * facultatifs, et l'apercu de la phrase exacte avant de l'envoyer.
+ * Le site dit deja de lui-meme que le live arrive, jusqu'a 20 minutes apres
+ * le coup d'envoi, puis se tait. Ce panneau sert a le dire plus longtemps, a
+ * donner une heure, ou a prevenir qu'un match est incertain ou annule. Un
+ * choix, deux champs facultatifs, et l'apercu de la phrase exacte avant de
+ * l'envoyer.
  */
 export default function AnnonceRetard({
   rencontre,
@@ -30,26 +39,29 @@ export default function AnnonceRetard({
   annonce: AnnonceDeRetard | null;
 }) {
   const [enPlace, setEnPlace] = useState(annonce);
+  const [genre, setGenre] = useState<GenreAnnonce>(annonce?.genre ?? "arrive");
   const [heure, setHeure] = useState(annonce?.heure ?? "");
   const [message, setMessage] = useState(annonce?.message ?? "");
   const [enCours, lancer] = useTransition();
 
   if (!rencontre) {
     return (
-      <Panneau titre="Annonce de retard">
+      <Panneau titre="Annonce du bandeau">
         <Rien>Aucune rencontre à venir.</Rien>
       </Panneau>
     );
   }
 
-  const apercu = texteDeLAnnonce({ heure: heure || null, message: message || null });
+  // L'heure ne vaut que pour un live qui arrive.
+  const avecHeure = genre === "arrive";
+  const apercu = texteDeLAnnonce({ genre, heure: avecHeure ? heure || null : null, message: message || null });
 
   const annoncer = () =>
     lancer(async () => {
-      const r = await annoncerLeRetard({ matchId: rencontre.id, heure, message });
+      const r = await annoncerLeRetard({ matchId: rencontre.id, genre, heure: avecHeure ? heure : "", message });
       if (!r.ok) return void toast.error(r.erreur);
       setEnPlace(r.donnees ?? null);
-      toast.success("Annonce enregistrée. Le site l'affiche autour du coup d'envoi.");
+      toast.success("Annonce enregistrée. Le site l'affiche à partir de 15 minutes avant le coup d'envoi.");
     });
 
   const retirer = () =>
@@ -57,6 +69,7 @@ export default function AnnonceRetard({
       const r = await retirerLAnnonce();
       if (!r.ok) return void toast.error(r.erreur);
       setEnPlace(null);
+      setGenre("arrive");
       setHeure("");
       setMessage("");
       toast.success("Annonce retirée.");
@@ -64,8 +77,8 @@ export default function AnnonceRetard({
 
   return (
     <Panneau
-      titre="Annonce de retard"
-      description="Le bandeau du site dit d'attendre, avec vos mots, tant que le direct n'a pas commencé."
+      titre="Annonce du bandeau"
+      description="Sans annonce, le site dit « Le live arrive » jusqu'à 20 minutes après le coup d'envoi, puis plus rien."
     >
       <div className="flex flex-col gap-4 px-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -82,11 +95,34 @@ export default function AnnonceRetard({
           </span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="annonce-heure">Nouvelle heure</Label>
-            <Input id="annonce-heure" type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="h-10" />
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <Label id="annonce-genre">Le bandeau annonce</Label>
+          <ToggleGroup
+            type="single"
+            variant="teinte"
+            size="compact"
+            spacing={2}
+            aria-labelledby="annonce-genre"
+            value={genre}
+            // Un choix reste toujours pris : toucher celui qui l'est ne le retire pas.
+            onValueChange={(v) => (v ? setGenre(v as GenreAnnonce) : undefined)}
+            className="flex-wrap"
+          >
+            {GENRES_ANNONCE.map((g) => (
+              <ToggleGroupItem key={g} value={g} className="leading-none">
+                {LIBELLES_GENRE[g]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+
+        <div className={avecHeure ? "grid grid-cols-1 gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]" : "grid grid-cols-1 gap-4"}>
+          {avecHeure ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="annonce-heure">Nouvelle heure</Label>
+              <Input id="annonce-heure" type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="h-10" />
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="annonce-message">Message</Label>
             <Input
@@ -107,8 +143,8 @@ export default function AnnonceRetard({
         </p>
 
         <p className="text-xs text-muted-foreground">
-          Visible sur le site à partir de 15 minutes avant le coup d&apos;envoi. L&apos;annonce se retire seule quand la diffusion
-          commence.
+          Visible sur le site de 15 minutes avant le coup d&apos;envoi à 70 minutes après, sans la limite des 20 minutes.
+          L&apos;annonce se retire seule quand la diffusion commence.
         </p>
 
         <div className="flex flex-wrap justify-end gap-2">
@@ -118,7 +154,7 @@ export default function AnnonceRetard({
             </Button>
           ) : null}
           <Button type="button" variant="hub" disabled={enCours} onClick={annoncer}>
-            {enCours ? "Enregistrement…" : enPlace ? "Mettre à jour l'annonce" : "Annoncer le retard"}
+            {enCours ? "Enregistrement…" : enPlace ? "Mettre à jour l'annonce" : "Afficher l'annonce"}
           </Button>
         </div>
       </div>
