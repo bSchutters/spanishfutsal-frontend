@@ -4,9 +4,18 @@ import { Ban, Check, ChevronUp, Mail, Pencil, Phone, Plus, RotateCcw, Shirt, Tra
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { PastilleStatut } from "@/components/hub/mise-en-page";
+import { Etiquette, PastilleStatut } from "@/components/hub/mise-en-page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -58,11 +67,6 @@ function Vignette({ photo }: { photo: Photo | null }) {
       )}
     </span>
   );
-}
-
-/** Une petite etiquette dans une carte de ligne. */
-function Mention({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full bg-secondary px-1.5 py-px text-[10px] text-muted-foreground">{children}</span>;
 }
 
 /**
@@ -284,9 +288,9 @@ export default function FicheCommande({
                         </p>
                       ) : null}
                       <div className="mt-1 flex flex-wrap gap-1">
-                        {figee?.commandeJoma ? <Mention>Déjà partie chez Joma</Mention> : null}
-                        {!article ? <Mention>Retiré du catalogue</Mention> : !article.actif ? <Mention>Plus proposé</Mention> : null}
-                        {l.id === null ? <Mention>Ajoutée</Mention> : null}
+                        {figee?.commandeJoma ? <Etiquette>Déjà partie chez Joma</Etiquette> : null}
+                        {!article ? <Etiquette>Retiré du catalogue</Etiquette> : !article.actif ? <Etiquette>Plus proposé</Etiquette> : null}
+                        {l.id === null ? <Etiquette>Ajoutée</Etiquette> : null}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
@@ -484,25 +488,31 @@ export default function FicheCommande({
         </div>
       ) : null}
 
-      <Dialog open={confirmation} onOpenChange={setConfirmation}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer la commande de {commande.personne} ?</DialogTitle>
-            <DialogDescription>
+      <AlertDialog open={confirmation} onOpenChange={setConfirmation}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer la commande de {commande.personne} ?</AlertDialogTitle>
+            <AlertDialogDescription>
               Commande n° {commande.id}, {formaterPrix(commande.total)}. Elle disparaît pour de bon, du Hub comme de la commande groupée. Pour la garder
               hors des totaux, annulez-la plutôt.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="hubSecondary" onClick={() => setConfirmation(false)}>
-              Garder
-            </Button>
-            <Button type="button" variant="hub" className="bg-destructive text-white hover:bg-destructive/90" disabled={enCours} onClick={() => void supprimer()}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="hubSecondary">Garder</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={enCours}
+              onClick={(e) => {
+                // La fenetre se ferme une fois la suppression faite, pas au clic.
+                e.preventDefault();
+                void supprimer();
+              }}
+            >
               Supprimer la commande
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

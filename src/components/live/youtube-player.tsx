@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { usePleinEcranDeSecours } from "@/hooks/usePleinEcranDeSecours";
 import { cn } from "@/lib/utils";
 import {
@@ -12,6 +14,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { PointDirect } from "./point-direct";
 
 /**
  * Le lecteur du club, sur l'image de YouTube.
@@ -336,14 +339,12 @@ export default function YoutubePlayer({
           <p className="font-semibold">
             La chaine n&apos;autorise pas la lecture en dehors de YouTube.
           </p>
-          <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-md border-2 border-spanish-accent-2-dark bg-spanish-accent-2 px-4 py-2 text-sm font-bold uppercase text-spanish-bg-dark transition-colors duration-200 hover:bg-spanish-accent-2-dark"
-          >
-            Regarder sur YouTube
-          </a>
+          {/* 40 px de haut et du texte en 14 px, comme avant. */}
+          <Button asChild variant="spanishGold" className="h-10 text-sm">
+            <a href={url} target="_blank" rel="noreferrer">
+              Regarder sur YouTube
+            </a>
+          </Button>
         </div>
       )}
 
@@ -386,7 +387,11 @@ export default function YoutubePlayer({
 
       {!pret && !erreur && (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <span className="size-8 animate-spin rounded-full border-2 border-white/25 border-t-spanish-accent-2" />
+          <span
+            role="status"
+            aria-label="Chargement"
+            className="size-8 animate-spin rounded-full border-2 border-white/25 border-t-spanish-accent-2"
+          />
         </div>
       )}
 
@@ -472,23 +477,26 @@ export default function YoutubePlayer({
         {enDirect &&
           (decrochage > DECROCHAGE_TOLERE ? (
             // Decroche du direct, par une pause ou un deplacement : la pastille
-            // devient le chemin du retour, comme chez YouTube.
-            <button
+            // devient le chemin du retour, comme chez YouTube. Elle garde ses
+            // 28 px de haut et l'anneau dore des autres commandes de la barre.
+            <Button
               type="button"
+              variant="lecteur"
+              size="sm"
               onClick={revenirAuDirect}
-              className="ms-auto flex shrink-0 cursor-pointer items-center gap-2 rounded-md border-2 border-spanish-bg-lighter bg-spanish-bg-lighter/40 px-2.5 py-1 text-xs font-bold uppercase italic text-white transition-[scale,background-color] duration-200 ease-[var(--ease-out-strong)] hover:bg-spanish-bg-lighter active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spanish-accent-2"
+              className="ms-auto h-7 gap-2 px-2.5 text-xs font-bold uppercase italic focus-visible:ring-spanish-accent-2"
             >
               <span className="size-2 rounded-full bg-white/50" />
               revenir au direct
-            </button>
+            </Button>
           ) : (
-            <span className="ms-auto flex shrink-0 items-center gap-2 rounded-md bg-red-600 px-2 py-0.5 text-[0.65rem] font-bold uppercase italic text-white sm:px-2.5 sm:py-1 sm:text-xs">
-              <span className="relative flex size-2 items-center justify-center">
-                <span className="absolute size-2 rounded-full bg-white" />
-                <span className="absolute size-2 animate-ping rounded-full bg-white" />
-              </span>
+            <Badge
+              variant="direct"
+              className="ms-auto gap-2 text-[0.65rem] italic sm:px-2.5 sm:py-1 sm:text-xs"
+            >
+              <PointDirect />
               en direct
-            </span>
+            </Badge>
           ))}
 
         <button

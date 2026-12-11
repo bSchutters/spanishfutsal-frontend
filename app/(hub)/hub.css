@@ -85,6 +85,46 @@ html.hub .defile-sans-barre::-webkit-scrollbar {
   display: none;
 }
 
+/*
+ * Sur telephone, le Hub doit se comporter comme une app installee :
+ * - pas de rectangle gris au toucher, le signe le plus visible d'un site web ;
+ *   les boutons s'enfoncent deja, les liens et les autres boutons palissent
+ *   sous le doigt (ci-dessous) ;
+ * - pas de rebond de toute la page quand une liste arrive au bout : seule la
+ *   zone de contenu defile, et c'est elle qui rebondit (pages privees
+ *   seulement, la page du Pack des joueurs reste un document) ;
+ * - pas de selection du libelle ni de menu contextuel sur un appui long, et
+ *   pas d'attente d'un double toucher avant le clic.
+ * La hauteur de la barre d'onglets sert aux toasts, qui passent au-dessus.
+ */
+html.hub:has([data-hub-prive]) {
+  overscroll-behavior: none;
+}
+
+html.hub {
+  -webkit-tap-highlight-color: transparent;
+  --hauteur-barre-hub: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (width >= 48rem) {
+  html.hub {
+    --hauteur-barre-hub: 0px;
+  }
+}
+
+html.hub :is(button, [role="button"], nav a) {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  html.hub :is(a, button):not([data-slot="button"]):active {
+    opacity: 0.7;
+  }
+}
+
 /* Les barres du mobile passent sous l'encoche et la barre d'accueil des iPhone. */
 html.hub .zone-sure-basse {
   padding-bottom: env(safe-area-inset-bottom);
@@ -119,4 +159,17 @@ html.hub [data-slot="form-item"] {
    d'etat ou le Dynamic Island (centree, la marge en haut vaut celle du bas). */
 html.hub .fenetre-hub {
   max-height: calc(100dvh - 2rem - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+}
+
+/* La silhouette de chargement d'une page (loading.tsx) attend 150 ms avant
+   de se montrer : en dessous, la page est deja la et elle ne ferait que
+   clignoter. */
+html.hub .attente-hub {
+  animation: attente-hub-apparait 200ms ease-out 150ms both;
+}
+
+@keyframes attente-hub-apparait {
+  from {
+    opacity: 0;
+  }
 }

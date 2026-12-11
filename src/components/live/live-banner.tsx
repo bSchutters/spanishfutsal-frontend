@@ -2,8 +2,10 @@
 
 import { useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
 import { noterLaProvenance } from "@/lib/provenance";
 import { lectureDuDirect, useLiveStore } from "@/store/useLiveStore";
+import { PointDirect } from "./point-direct";
 
 // Si la route ne dit rien, on repasse dans un quart d'heure.
 const RAPPEL_DEFAUT = 900;
@@ -29,6 +31,7 @@ const RAPPEL_LECTEUR = 10;
  */
 export default function LiveBanner() {
   const live = useLiveStore((s) => s.live);
+  const attente = useLiveStore((s) => s.attente);
   const setLive = useLiveStore((s) => s.setLive);
   const setHauteurBandeau = useLiveStore((s) => s.setHauteurBandeau);
   const ouvrir = useLiveStore((s) => s.ouvrir);
@@ -77,6 +80,11 @@ export default function LiveBanner() {
                     match: data.match ?? null,
                   }
                 : null,
+              // Pas encore de diffusion, mais une rencontre a attendre : la
+              // route donne la phrase, le bandeau la montre.
+              !data.live && typeof data.attente?.texte === "string"
+                ? { texte: data.attente.texte, match: data.attente.match ?? null }
+                : null,
             );
           }
         }
@@ -100,6 +108,8 @@ export default function LiveBanner() {
     // une seconde au lieu d'attendre le prochain rendez-vous.
   }, [setLive, reveil, lecteurOuvert]);
 
+  const affiche = Boolean(live || attente);
+
   useEffect(() => {
     const element = bandeau.current;
     if (!element) return;
@@ -118,16 +128,47 @@ export default function LiveBanner() {
       observateur.disconnect();
       setHauteurBandeau(0);
     };
-  }, [live, setHauteurBandeau]);
+    // L'element n'existe que si le bandeau est affiche : l'effet est rejoue
+    // quand il apparait ou disparait, pas a chaque verification.
+  }, [affiche, setHauteurBandeau]);
+
+  if (!live && !attente) return null;
+
+  const match = live?.match ?? attente?.match ?? null;
+  const titre = match ? `${match.homeTeam} - ${match.awayTeam}` : "Match en cours";
+
+  // En attente : le meme bandeau, a la meme place, en ambre et sans bouton.
+  // Il n'y a encore rien a regarder, seulement a savoir que ca vient. Il
+  // passe au rouge de lui-meme a la verification qui trouve la diffusion.
+  if (!live && attente) {
+    return (
+      <div
+        ref={bandeau}
+        role="status"
+        className="flex items-center gap-3 bg-spanish-accent-2 py-2 pe-3 ps-28 text-spanish-bg-dark-minus sm:gap-4 sm:pe-8 md:ps-32"
+      >
+        <span className="hidden shrink-0 items-center gap-2 text-xs font-bold uppercase italic sm:flex">
+          <span aria-hidden className="size-2 rounded-full bg-spanish-bg-dark-minus" />
+          bientôt en direct
+        </span>
+
+        <span className="hidden min-w-0 truncate text-sm font-semibold md:block">
+          {titre}
+        </span>
+
+        {/* La phrase est l'essentiel : sur telephone elle reste seule, sur
+            deux lignes au plus, plutot que tronquee. */}
+        <span className="line-clamp-2 min-w-0 text-xs font-semibold leading-tight sm:ms-auto sm:line-clamp-1 sm:text-sm">
+          {attente.texte}
+        </span>
+      </div>
+    );
+  }
 
   if (!live) return null;
 
-  const affiche = live.match
-    ? `${live.match.homeTeam} - ${live.match.awayTeam}`
-    : "Match en cours";
-
-  const habillageAction =
-    "ms-auto shrink-0 rounded-md border-2 border-red-200 bg-white px-3 py-1 text-xs font-bold uppercase tracking-wide text-red-700 transition-[scale,background-color] duration-200 ease-[var(--ease-out-strong)] hover:bg-red-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  // 28 px de haut, comme avant : la barre du direct ne grandit pas.
+  const habillageAction = "ms-auto h-7 shrink-0";
 
   return (
     <div
@@ -141,10 +182,7 @@ export default function LiveBanner() {
       className="flex items-center gap-3 bg-red-600 py-2 pe-3 ps-28 text-white sm:gap-4 sm:pe-8 md:ps-32"
     >
       <span className="flex shrink-0 items-center gap-2 text-xs font-bold uppercase italic">
-        <span className="relative flex size-2 items-center justify-center">
-          <span className="absolute size-2 rounded-full bg-white" />
-          <span className="absolute size-2 animate-ping rounded-full bg-white" />
-        </span>
+        <PointDirect />
         en direct
       </span>
 
@@ -152,7 +190,7 @@ export default function LiveBanner() {
           ne reste pas de quoi lire une affiche : tronquee, elle ne disait plus
           rien. L'essentiel tient sans elle, et la carte du match la porte. */}
       <span className="hidden min-w-0 truncate text-sm font-semibold sm:block">
-        {affiche}
+        {titre}
       </span>
 
       {live.viewers !== null && (
@@ -163,13 +201,15 @@ export default function LiveBanner() {
       )}
 
       {live.hlsUrl || live.videoId ? (
-        <button
+        <Button
           type="button"
+          variant="barreDirect"
+          size="sm"
           onClick={() =>
             ouvrir(
               lectureDuDirect(
                 live,
-                affiche,
+                titre,
                 live.match
                   ? `${live.match.competition} · ${live.match.time}`
                   : null,
@@ -179,17 +219,14 @@ export default function LiveBanner() {
           className={habillageAction}
         >
           Regarder
-        </button>
+        </Button>
       ) : (
         // Diffusion hors YouTube : elle ne s'ouvre pas dans le lecteur du site.
-        <a
-          href={live.url}
-          target="_blank"
-          rel="noreferrer"
-          className={habillageAction}
-        >
-          Regarder
-        </a>
+        <Button asChild variant="barreDirect" size="sm" className={habillageAction}>
+          <a href={live.url} target="_blank" rel="noreferrer">
+            Regarder
+          </a>
+        </Button>
       )}
     </div>
   );

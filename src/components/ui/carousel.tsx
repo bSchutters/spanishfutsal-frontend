@@ -188,7 +188,9 @@ function CarouselPrevious({
       variant={variant}
       size={size}
       className={cn(
-        "absolute size-8 rounded-full bg-spanish-accent-2-light/10 text-spanish-accent-2 border-2 border-spanish-accent-2-light hover:bg-spanish-accent-2-light/20 transition-colors",
+        // `opacity` dans la transition : la fleche s'efface en bout de course
+        // au lieu de disparaitre d'un coup.
+        "absolute size-8 rounded-full bg-spanish-accent-2-light/10 text-spanish-accent-2 border-2 border-spanish-accent-2-light hover:bg-spanish-accent-2-light/20 transition-[color,background-color,border-color,opacity,scale]",
         orientation === "horizontal"
           ? "top-1/2 left-0 -translate-y-1/2"
           : "-top-12 left-1/2 -translate-x-1/2 rotate-90",
@@ -220,7 +222,7 @@ function CarouselNext({
       variant={variant}
       size={size}
       className={cn(
-        "absolute size-8 rounded-full bg-spanish-accent-2-light/10 text-spanish-accent-2 border-2 border-spanish-accent-2-light hover:bg-spanish-accent-2-light/20 transition-colors",
+        "absolute size-8 rounded-full bg-spanish-accent-2-light/10 text-spanish-accent-2 border-2 border-spanish-accent-2-light hover:bg-spanish-accent-2-light/20 transition-[color,background-color,border-color,opacity,scale]",
         orientation === "horizontal"
           ? "top-1/2 right-0 -translate-y-1/2"
           : "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",

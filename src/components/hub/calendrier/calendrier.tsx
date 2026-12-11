@@ -8,6 +8,7 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "re
 import { toast } from "sonner";
 
 import { EventCalendar } from "@/components/event-calendar";
+import { useCleFiche } from "@/components/hub/fenetre";
 import { Button } from "@/components/ui/button";
 import { deplacerEvenement } from "@/hub/actions/evenements";
 import type { EvenementCalendrier, EvenementDetail, References } from "@/hub/calendrier/donnees";
@@ -74,6 +75,7 @@ export default function Calendrier({ references, peutEditer, utilisateurId, estA
     const demande = Number(parametres.get("evenement"));
     return Number.isInteger(demande) && demande > 0 ? demande : null;
   });
+  const cleDetail = useCleFiche(detailId);
   const [formulaire, setFormulaire] = useState<EtatFormulaire | null>(null);
   const plage = useRef<{ debut: string; fin: string } | null>(null);
   // Sur un telephone, la liste d'abord, et le calendrier prend la hauteur de
@@ -213,7 +215,7 @@ export default function Calendrier({ references, peutEditer, utilisateurId, estA
         />
 
       <DetailEvenement
-        key={detailId ?? "aucun"}
+        key={cleDetail}
         id={detailId}
         references={references}
         peutEditer={peutEditer}

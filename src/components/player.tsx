@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import Image from "@/components/image-avec-repli";
 import { useEffect, useId, useRef, useState } from "react";
 import { libelleStaff, surLaFeuille, type Poste } from "@/lib/postes";
-import BoxModule from "./layout/boxModule";
+import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 
 interface PlayerStats {
@@ -72,7 +72,7 @@ export default function Player({
   }
 
   return (
-    <BoxModule
+    <Card
       className={cn(
         "relative lg:w-72 flex flex-col items-center justify-center overflow-hidden",
         className,
@@ -217,9 +217,12 @@ export default function Player({
         {stats &&
           stats.matchesPlayed > 0 &&
           surLaFeuille(poste) && (
+            // La graisse d'avant : l'etiquette doree passe en gras, ce bouton
+            // ne l'a jamais ete.
             <Badge
               asChild
-              className="hover:bg-spanish-accent-2-light/20 bg-spanish-accent-2-light/10  text-spanish-accent-2 hover:cursor-pointer transition-colors"
+              variant="spanishGold"
+              className="font-medium hover:bg-spanish-accent-2-light/20 hover:cursor-pointer transition-colors"
             >
               <button
                 ref={boutonStats}
@@ -234,7 +237,7 @@ export default function Player({
             </Badge>
           )}
       </div>
-      <BoxModule className="absolute bottom-3 w-11/12 md:p-2 p-1 -mb-1 md:mb-0 flex items-center justify-center rounded-lg z-10">
+      <Card className="absolute bottom-3 w-11/12 md:p-2 p-1 -mb-1 md:mb-0 flex items-center justify-center rounded-lg z-10">
         <p className="uppercase">
           {/* Les deux formes sont dans le HTML, le CSS choisit : decider
               d'apres la fenetre apres l'hydratation faisait bouger la carte. */}
@@ -242,7 +245,7 @@ export default function Player({
           <span className="max-sm:hidden">{lastname}</span>{" "}
           <span className="font-bold">{firstname}</span>
         </p>
-      </BoxModule>
+      </Card>
       <div className="-mb-4">
         <Image
           src={photo}
@@ -262,6 +265,6 @@ export default function Player({
           className={cn("h-80 w-auto object-cover", active ? "" : "grayscale")}
         />
       </div>
-    </BoxModule>
+    </Card>
   );
 }

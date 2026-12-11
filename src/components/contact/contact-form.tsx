@@ -27,17 +27,6 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-const CLASSES_TOAST = {
-  toast: "!bg-spanish-bg-dark !text-white !border-spanish-bg-light",
-  title: "title",
-  description: "description",
-  actionButton:
-    "!bg-spanish-accent  !text-spanish-bg !font-bold hover:!bg-spanish-accent-dark !transition-colors",
-  cancelButton: "cancel-button",
-  closeButton: "close-button",
-  icon: "!mr-2",
-};
-
 /**
  * Ilot client : react-hook-form, zod et sonner ne sont charges que par ce
  * composant. La page qui l'accueille reste un composant serveur, ce qui lui
@@ -67,7 +56,7 @@ export default function ContactForm() {
     }));
 
     if (!resultat.ok) {
-      toast.error(resultat.erreur, { classNames: CLASSES_TOAST, duration: 6000 });
+      toast.error(resultat.erreur, { duration: 6000 });
       return;
     }
 
@@ -80,7 +69,6 @@ export default function ContactForm() {
         </p>
       </div>,
       {
-        classNames: CLASSES_TOAST,
         duration: 3000,
       }
     );

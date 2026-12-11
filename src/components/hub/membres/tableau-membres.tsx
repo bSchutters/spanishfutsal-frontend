@@ -1,14 +1,17 @@
 "use client";
 
 import { KeyRound, Plus, ShieldCheck, UserRound, X } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import BoutonCopier from "@/components/hub/bouton-copier";
-import { Etiquette, Pastille, Vide } from "@/components/hub/mise-en-page";
+import { Etiquette, Panneau, Pastille, Vide } from "@/components/hub/mise-en-page";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { creerMembre, enregistrerDroitsMembre, nouveauMotDePasseMembre } from "@/hub/actions/membres";
 import {
@@ -27,15 +30,20 @@ const CHOIX: Array<{ valeur: Niveau | null; libelle: string }> = [
   ...NIVEAUX.map((n) => ({ valeur: n as Niveau | null, libelle: LIBELLES_NIVEAUX[n] })),
 ];
 
-function Avatar({ administrateur }: { administrateur: boolean }) {
+// Le groupe de boutons ne connait que des chaines : « Aucun » y vaut "aucun".
+const AUCUN = "aucun";
+
+function AvatarMembre({ administrateur }: { administrateur: boolean }) {
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-      {administrateur ? (
-        <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
-      ) : (
-        <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
-      )}
-    </span>
+    <Avatar>
+      <AvatarFallback className="bg-secondary text-secondary-foreground">
+        {administrateur ? (
+          <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+        ) : (
+          <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
+        )}
+      </AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -98,6 +106,7 @@ function Fiche({
   onCree: (membre: Membre, motDePasse: string) => void;
   onMotDePasse: (membre: Membre, motDePasse: string) => void;
 }) {
+  const prefixe = useId();
   const creation = etat.mode === "creer";
   const depart = creation ? SAISIE_NOUVEAU_MEMBRE_VIDE : etat.membre;
   const [prenom, setPrenom] = useState(creation ? "" : etat.membre.prenom);
@@ -142,18 +151,26 @@ function Fiche({
         {creation ? (
           <div className="flex flex-col gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5 text-sm">
-                Prénom
-                <Input value={prenom} onChange={(e) => setPrenom(e.target.value)} disabled={enCours} autoComplete="off" autoFocus />
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm">
-                Nom
-                <Input value={nom} onChange={(e) => setNom(e.target.value)} disabled={enCours} autoComplete="off" />
-              </label>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${prefixe}-prenom`}>Prénom</Label>
+                <Input
+                  id={`${prefixe}-prenom`}
+                  value={prenom}
+                  onChange={(e) => setPrenom(e.target.value)}
+                  disabled={enCours}
+                  autoComplete="off"
+                  autoFocus
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${prefixe}-nom`}>Nom</Label>
+                <Input id={`${prefixe}-nom`} value={nom} onChange={(e) => setNom(e.target.value)} disabled={enCours} autoComplete="off" />
+              </div>
             </div>
-            <label className="flex flex-col gap-1.5 text-sm">
-              Adresse e-mail
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${prefixe}-email`}>Adresse e-mail</Label>
               <Input
+                id={`${prefixe}-email`}
                 type="email"
                 inputMode="email"
                 value={email}
@@ -161,11 +178,12 @@ function Fiche({
                 disabled={enCours}
                 autoComplete="off"
                 placeholder="prenom@exemple.be"
+                aria-describedby={`${prefixe}-email-aide`}
               />
-              <span className="text-xs text-muted-foreground">
+              <p id={`${prefixe}-email-aide`} className="text-xs text-muted-foreground">
                 Elle sert à se connecter. Le mot de passe est tiré au hasard et s&apos;affiche une fois, à lui transmettre.
-              </span>
-            </label>
+              </p>
+            </div>
           </div>
         ) : null}
 
@@ -179,7 +197,7 @@ function Fiche({
 
         {acces ? (
           <>
-            <section className="rounded-lg border border-border bg-card">
+            <Panneau>
               <div className="border-b border-border px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 Modules
               </div>
@@ -193,35 +211,39 @@ function Fiche({
                     className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                   >
                     <span className="min-w-0 text-sm font-medium">{module.nom}</span>
-                    <div className="grid shrink-0 grid-cols-3 gap-1 rounded-md border border-border p-0.5 sm:w-52">
-                      {CHOIX.map((choix) => {
-                        const actif = (niveaux[module.key] ?? null) === choix.valeur;
-                        return (
-                          <button
-                            key={choix.libelle}
-                            type="button"
-                            disabled={enCours}
-                            aria-pressed={actif}
-                            onClick={() => setNiveaux((avant) => ({ ...avant, [module.key]: choix.valeur }))}
-                            className={cn(
-                              "rounded px-2 py-1 text-center text-xs transition-colors disabled:opacity-50",
-                              actif ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground hover:bg-accent",
-                            )}
-                          >
-                            {choix.libelle}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {/* Un choix toujours fait : un second clic sur le choix
+                        actif ne le retire pas. */}
+                    <ToggleGroup
+                      type="single"
+                      variant="choix"
+                      size="xs"
+                      spacing={1}
+                      aria-label={module.nom}
+                      disabled={enCours}
+                      value={niveaux[module.key] ?? AUCUN}
+                      onValueChange={(v) =>
+                        v && setNiveaux((avant) => ({ ...avant, [module.key]: v === AUCUN ? null : (v as Niveau) }))
+                      }
+                      className="grid w-auto shrink-0 grid-cols-3 gap-1 rounded-md border border-border p-0.5 sm:w-52"
+                    >
+                      {CHOIX.map((choix) => (
+                        <ToggleGroupItem
+                          key={choix.libelle}
+                          value={choix.valeur ?? AUCUN}
+                        >
+                          {choix.libelle}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
                   </li>
                 ))}
               </ul>
               <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
                 Lecture : consulter, voter et commenter. Édition : créer, modifier et supprimer.
               </p>
-            </section>
+            </Panneau>
 
-            <section className="rounded-lg border border-border bg-card">
+            <Panneau>
               <div className="border-b border-border px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 Flux autorisés
               </div>
@@ -245,12 +267,12 @@ function Fiche({
               <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
                 Cette personne ne voit que les événements rattachés à au moins un de ces flux.
               </p>
-            </section>
+            </Panneau>
           </>
         ) : null}
 
         {!creation && superAdmin ? (
-          <section className="rounded-lg border border-border bg-card px-4 py-3">
+          <Panneau className="px-4 py-3">
             <p className="flex items-center gap-2 text-sm font-medium">
               <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
               Mot de passe
@@ -275,7 +297,7 @@ function Fiche({
                 Nouveau mot de passe
               </Button>
             )}
-          </section>
+          </Panneau>
         ) : null}
       </div>
 
@@ -352,14 +374,16 @@ export default function TableauMembres({
               <KeyRound className="size-4 shrink-0 text-primary" aria-hidden="true" />
               {nouveau.change ? `Nouveau mot de passe pour ${nomDuMembre(nouveau.membre)}` : `Compte créé pour ${nomDuMembre(nouveau.membre)}`}
             </p>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setNouveau(null)}
               aria-label="Masquer le mot de passe"
-              className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
             >
               <X className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Ce mot de passe ne se relit pas. Transmettez-le à la personne, elle pourra le changer.
@@ -379,7 +403,7 @@ export default function TableauMembres({
       {membres.length === 0 ? (
         <Vide>Aucun compte pour le moment.</Vide>
       ) : (
-        <section className="rounded-lg border border-border bg-card">
+        <Panneau>
           <ul className="divide-y divide-border">
             {membres.map((membre) => (
               <li key={membre.id}>
@@ -393,7 +417,7 @@ export default function TableauMembres({
                     !membre.acces && "opacity-60",
                   )}
                 >
-                  <Avatar administrateur={membre.administrateur} />
+                  <AvatarMembre administrateur={membre.administrateur} />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
                       {nomDuMembre(membre)}
@@ -406,7 +430,7 @@ export default function TableauMembres({
               </li>
             ))}
           </ul>
-        </section>
+        </Panneau>
       )}
 
       <p className="text-xs text-muted-foreground">

@@ -104,9 +104,10 @@ export async function chargerAccueil(user: UtilisateurSession, maintenant = new 
     pack: ouverts.has("pack"),
   };
 
-  const [tousLesPosts, mesPosts, prochainMatch, ideesAVoter, effectif, matchs, dernierDirect, commandesRecues, commandesAPayer] = await Promise.all([
+  // Les posts ne sont lus qu'une fois : ceux de la personne se trient dans la
+  // liste complete, au lieu d'une seconde requete presque identique.
+  const [tousLesPosts, prochainMatch, ideesAVoter, effectif, matchs, dernierDirect, commandesRecues, commandesAPayer] = await Promise.all([
     blocs.calendrier ? listerPostsAFaire(user, false) : [],
-    blocs.calendrier ? listerPostsAFaire(user, true) : [],
     blocs.calendrier ? chargerProchainMatch(user, maintenant) : null,
     blocs.calendrier ? compterIdeesAVoter(user) : 0,
     blocs.joueurs ? listerEffectif() : [],
@@ -120,7 +121,7 @@ export async function chargerAccueil(user: UtilisateurSession, maintenant = new 
     blocs,
     postsEnRetard: tousLesPosts.filter((p) => p.enRetard).length,
     prochainMatch,
-    mesPosts: mesPosts.slice(0, MES_POSTS),
+    mesPosts: tousLesPosts.filter((p) => p.responsablesIds.includes(Number(user.id))).slice(0, MES_POSTS),
     ideesAVoter,
     feuillesARemplir: matchs.filter((m) => m.etat === "a_saisir"),
     anniversaires: anniversairesDeLaSemaine(effectif, maintenant),

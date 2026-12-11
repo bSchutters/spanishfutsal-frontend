@@ -1,8 +1,10 @@
 "use client";
 
-import BoxModule from "@/components/layout/boxModule";
+import { PointDirect } from "@/components/live/point-direct";
 import Team from "@/components/team";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { lectureDuDirect, useLiveStore } from "@/store/useLiveStore";
 import { extractVideoId } from "@/lib/youtubeVideoId";
 import { getVenueById } from "@/lib/getVenueById";
@@ -22,16 +24,6 @@ import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 import { useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
-
-/** Le point qui bat, commun au bandeau, au bouton et a la pastille d'etat. */
-function Bulle() {
-  return (
-    <span className="relative flex size-2 items-center justify-center">
-      <span className="absolute size-2 rounded-full bg-white" />
-      <span className="absolute size-2 animate-ping rounded-full bg-white" />
-    </span>
-  );
-}
 
 export default function MatchsClient({
   initialMatchs,
@@ -124,7 +116,7 @@ export default function MatchsClient({
         </div>
         <div className="flex flex-col gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <BoxModule
+            <Card
               key={i}
               className="flex flex-col gap-4 p-4 animate-pulse"
             >
@@ -147,7 +139,7 @@ export default function MatchsClient({
                   <div className="w-8 h-8 bg-spanish-bg-lighter rounded-full" />
                 </div>
               </div>
-            </BoxModule>
+            </Card>
           ))}
         </div>
       </div>
@@ -336,32 +328,38 @@ export default function MatchsClient({
                         replay
                       </Button>
                     ) : (
-                      // Replay heberge ailleurs : il reste un lien sortant.
-                      <Link href={match.replayLink} target="_blank">
-                        <Button className="font-nugros uppercase">
+                      // Replay heberge ailleurs : il reste un lien sortant,
+                      // qui devient le bouton lui-meme plutot que de
+                      // l'envelopper.
+                      <Button asChild className="font-nugros uppercase">
+                        <Link href={match.replayLink} target="_blank">
                           replay
                           <ExternalLink />
-                        </Button>
-                      </Link>
+                        </Link>
+                      </Button>
                     ))}
 
                   {ouvreLeLecteur ? (
                     <Button
+                      variant="direct"
                       onClick={() =>
                         ouvrir(lectureDuDirect(live!, affiche, contexte))
                       }
                       aria-label={`Regarder ${match.homeTeam} contre ${match.awayTeam} en direct`}
-                      className="font-nugros uppercase bg-red-600 border-red-800 text-white hover:bg-red-800"
+                      className="font-nugros uppercase"
                     >
-                      <Bulle />
+                      <PointDirect />
                       regarder
                     </Button>
                   ) : (
                     enDirect && (
-                      <span className="flex items-center gap-2 rounded-md bg-red-600 px-2.5 py-1 text-xs font-bold uppercase italic text-white">
-                        <Bulle />
+                      <Badge
+                        variant="direct"
+                        className="gap-2 px-2.5 py-1 italic"
+                      >
+                        <PointDirect />
                         en direct
-                      </span>
+                      </Badge>
                     )
                   )}
                   {match.venueId && status !== "finished" && (
@@ -380,17 +378,6 @@ export default function MatchsClient({
                             </p>
                           </div>,
                           {
-                            classNames: {
-                              toast:
-                                "!bg-spanish-bg-dark !text-white !border-spanish-bg-light",
-                              title: "title",
-                              description: "description",
-                              actionButton:
-                                "!bg-spanish-accent  !text-spanish-bg !font-bold hover:!bg-spanish-accent-dark !transition-colors",
-                              cancelButton: "cancel-button",
-                              closeButton: "close-button",
-                              icon: "!mr-2",
-                            },
                             icon: <MapPinned />,
                             duration: 50000,
                             action: {

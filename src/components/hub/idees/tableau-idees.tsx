@@ -6,7 +6,9 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import FormulaireEvenement, { type EtatFormulaire } from "@/components/hub/calendrier/formulaire-evenement";
-import { Etiquette } from "@/components/hub/mise-en-page";
+import { useCleFiche } from "@/components/hub/fenetre";
+import { Etiquette, PastilleStatut } from "@/components/hub/mise-en-page";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { changerStatutIdee, planifierIdee, voterIdee } from "@/hub/actions/idees";
@@ -60,6 +62,7 @@ export default function TableauIdees({
     const demande = Number(parametres.get("idee"));
     return Number.isInteger(demande) && demande > 0 ? demande : null;
   });
+  const cleDetail = useCleFiche(detailId);
   const [formulaire, setFormulaire] = useState<EtatFormulaireIdee | null>(null);
   const [planification, setPlanification] = useState<{ ideeId: number; etat: EtatFormulaire } | null>(null);
   const [enCours, lancer] = useTransition();
@@ -181,9 +184,10 @@ export default function TableauIdees({
 
   const enTete = (statut: StatutIdee, nombre: number) => (
     <span className="flex items-center gap-2">
-      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COULEURS_STATUT_IDEE[statut] }} aria-hidden="true" />
-      {LIBELLES_STATUT_IDEE[statut]}
-      <span className="rounded-full bg-secondary px-1.5 text-[11px] font-semibold text-secondary-foreground">{nombre}</span>
+      <PastilleStatut couleur={COULEURS_STATUT_IDEE[statut]} libelle={LIBELLES_STATUT_IDEE[statut]} />
+      <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[11px] font-semibold leading-4">
+        {nombre}
+      </Badge>
     </span>
   );
 
@@ -238,7 +242,7 @@ export default function TableauIdees({
       ) : null}
 
       <DetailIdee
-        key={detailId ?? "aucune"}
+        key={cleDetail}
         id={detailId}
         membres={membres}
         peutEditer={peutEditer}

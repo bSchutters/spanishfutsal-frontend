@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Etiquette, PastilleStatut, Vide } from "@/components/hub/mise-en-page";
+import { Etiquette, Panneau, PastilleStatut, Vide } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
@@ -155,19 +155,20 @@ function Groupe({ titre, liste, ...commun }: Commun & { titre: string; liste: Jo
   if (liste.length === 0) return null;
   const combien = liste.filter((j) => commun.lignes.has(j.id)).length;
   return (
-    <section className="rounded-lg border border-border bg-card">
-      <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold">{titre}</h2>
+    <Panneau
+      titre={titre}
+      actions={
         <span className="text-xs text-muted-foreground">
           {combien} sur {liste.length}
         </span>
-      </div>
+      }
+    >
       <ul className="divide-y divide-border">
         {liste.map((j) => (
           <LigneJoueur key={j.id} joueur={j} {...commun} />
         ))}
       </ul>
-    </section>
+    </Panneau>
   );
 }
 
@@ -280,7 +281,7 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
         {presentes.length === 0 ? (
           <Vide>Aucune statistique saisie pour ce match.</Vide>
         ) : (
-          <section className="rounded-lg border border-border bg-card">
+          <Panneau>
             <ul className="divide-y divide-border">
               {presentes.map((ligne) => {
                 const joueur = parJoueur.get(ligne.joueurId);
@@ -294,7 +295,7 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
                 );
               })}
             </ul>
-          </section>
+          </Panneau>
         )}
       </>
     );

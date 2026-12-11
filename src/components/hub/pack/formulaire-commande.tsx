@@ -798,14 +798,16 @@ export default function FormulaireCommande({
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm leading-snug font-medium">{ligne?.article ?? article?.nom ?? "Article indisponible"}</p>
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             aria-label={`Retirer ${ligne?.article ?? "cette ligne"}`}
                             onClick={() => setPanier((liste) => liste.filter((x) => x.cle !== l.cle))}
-                            className="-me-1 -mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-spanish-bg-lighter hover:text-foreground"
+                            className="-me-1 -mt-0.5 size-7 text-muted-foreground hover:text-foreground"
                           >
                             <X className="size-4" aria-hidden="true" />
-                          </button>
+                          </Button>
                         </div>
                         <p className="text-xs text-muted-foreground">{[ligne?.couleur, l.taille ? `Taille ${l.taille}` : ""].filter(Boolean).join(" · ")}</p>
                         {l.numero || l.nom ? (
@@ -868,17 +870,13 @@ export default function FormulaireCommande({
       {/* Sur telephone, la commande en cours reste a portee de pouce. */}
       {panier.length > 0 && !panierVisible ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] motion-safe:animate-in motion-safe:slide-in-from-bottom-4 lg:hidden">
-          <button
-            type="button"
-            onClick={allerAuPanier}
-            className="flex h-12 w-full items-center justify-between gap-3 rounded-lg bg-primary px-4 font-semibold text-primary-foreground"
-          >
+          <Button type="button" variant="hub" onClick={allerAuPanier} className="h-12 w-full justify-between gap-3 rounded-lg px-4">
             <span className="flex items-center gap-2">
               <ShoppingBag className="size-5" aria-hidden="true" />
               Ma commande · {pieces} {pieces > 1 ? "pièces" : "pièce"}
             </span>
             {apercu.ok ? <Prix euros={apercu.total} className="text-xl" /> : null}
-          </button>
+          </Button>
         </div>
       ) : null}
 

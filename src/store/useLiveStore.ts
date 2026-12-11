@@ -65,8 +65,19 @@ export function lectureDuDirect(
   };
 }
 
+/**
+ * Le match est la, pas encore la diffusion : la phrase qui fait patienter,
+ * decidee par la route (horloge, ou annonce de retard posee dans le Hub).
+ */
+export type AttenteDuDirect = {
+  texte: string;
+  match: LiveMatch | null;
+};
+
 type State = {
   live: Live | null;
+  /** Jamais en meme temps qu'un direct : celui-ci l'efface. */
+  attente: AttenteDuDirect | null;
   lecture: Lecture | null;
   /** Hauteur reelle du bandeau, en pixels. Zero quand il n'y a pas de direct. */
   hauteurBandeau: number;
@@ -77,7 +88,7 @@ type State = {
    * secondes. Le bandeau reste ainsi le seul a appeler la route.
    */
   reveil: number;
-  setLive: (live: Live | null) => void;
+  setLive: (live: Live | null, attente?: AttenteDuDirect | null) => void;
   setHauteurBandeau: (hauteur: number) => void;
   ouvrir: (lecture: Lecture) => void;
   fermer: () => void;
@@ -93,16 +104,20 @@ type State = {
  */
 export const useLiveStore = create<State>((set, get) => ({
   live: null,
+  attente: null,
   lecture: null,
   hauteurBandeau: 0,
   reveil: 0,
-  setLive: (live) =>
+  setLive: (live, attente = null) =>
     set(
       live
-        ? { live }
+        ? { live, attente: null }
         : {
             live: null,
-            hauteurBandeau: 0,
+            attente,
+            // Le bandeau d'attente mesure lui-meme sa hauteur : la remettre a
+            // zero ici la ferait sauter a chaque verification.
+            ...(attente ? {} : { hauteurBandeau: 0 }),
             // La fin de la diffusion referme le lecteur, quelle qu'en soit la
             // source. Seul un replay survit : il ne depend pas du direct.
             lecture: get().lecture?.mode === "replay" ? get().lecture : null,

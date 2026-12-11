@@ -6,16 +6,18 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import Commentaires from "@/components/hub/calendrier/commentaires";
-import { Etiquette, PastilleStatut } from "@/components/hub/mise-en-page";
-import { Button } from "@/components/ui/button";
+import { Etiquette, LigneFiche, PastilleStatut } from "@/components/hub/mise-en-page";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { Skeleton } from "@/components/ui/skeleton";
 import { changerStatutIdee, lireIdee, supprimerIdee, voterIdee } from "@/hub/actions/idees";
@@ -24,15 +26,6 @@ import type { IdeeDetail } from "@/hub/idees/donnees";
 import { COULEURS_STATUT_IDEE, LIBELLES_STATUT_IDEE, type SensVote, type StatutIdee } from "@/hub/idees/schema";
 import BoutonsStatut from "./boutons-statut";
 import Sondage, { type Membre } from "./sondage";
-
-function Bloc({ titre, children }: { titre: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3">
-      <span className="text-xs font-medium text-muted-foreground sm:pt-0.5 sm:text-sm">{titre}</span>
-      <div className="min-w-0 text-sm">{children}</div>
-    </div>
-  );
-}
 
 /** Le ticket d'une idee : ce qu'elle propose, qui la porte, les votes et les commentaires. */
 export default function DetailIdee({
@@ -175,16 +168,16 @@ export default function DetailIdee({
               ) : null}
 
               {detail.description ? (
-                <Bloc titre="Description">
+                <LigneFiche titre="Description">
                   <p className="whitespace-pre-wrap break-words">{detail.description}</p>
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
-              {detail.reseaux.length > 0 ? <Bloc titre="Réseaux">{detail.reseaux.join(", ")}</Bloc> : null}
-              {detail.formats.length > 0 ? <Bloc titre="Formats">{detail.formats.join(", ")}</Bloc> : null}
+              {detail.reseaux.length > 0 ? <LigneFiche titre="Réseaux">{detail.reseaux.join(", ")}</LigneFiche> : null}
+              {detail.formats.length > 0 ? <LigneFiche titre="Formats">{detail.formats.join(", ")}</LigneFiche> : null}
 
               {detail.lienInspiration ? (
-                <Bloc titre="Inspiration">
+                <LigneFiche titre="Inspiration">
                   <a
                     href={detail.lienInspiration}
                     target="_blank"
@@ -194,23 +187,23 @@ export default function DetailIdee({
                     <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{detail.lienInspiration.replace(/^https?:\/\//, "")}</span>
                   </a>
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
               {detail.matchLie ? (
-                <Bloc titre="Match lié">
+                <LigneFiche titre="Match lié">
                   <Link href={`/hub/calendrier?evenement=${detail.matchLie.id}`} className="text-primary hover:underline">
                     {detail.matchLie.titre || "Voir le match"}
                   </Link>
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
               {detail.postPlanifie ? (
-                <Bloc titre="Post">
+                <LigneFiche titre="Post">
                   <Link href={`/hub/calendrier?evenement=${detail.postPlanifie.id}`} className="text-primary hover:underline">
                     {detail.postPlanifie.titre || "Voir le post"}
                   </Link>
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
               <div className="border-t border-border pt-4">
@@ -228,22 +221,28 @@ export default function DetailIdee({
               </div>
             </div>
 
-            <Dialog open={confirmation} onOpenChange={setConfirmation}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Supprimer cette idée ?</DialogTitle>
-                  <DialogDescription>« {detail.titre} » disparaîtra du tableau, avec ses votes et ses commentaires.</DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button type="button" variant="hubSecondary" onClick={() => setConfirmation(false)}>
-                    Garder
-                  </Button>
-                  <Button type="button" variant="destructive" disabled={enCours} onClick={supprimer}>
+            <AlertDialog open={confirmation} onOpenChange={setConfirmation}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Supprimer cette idée ?</AlertDialogTitle>
+                  <AlertDialogDescription>« {detail.titre} » disparaîtra du tableau, avec ses votes et ses commentaires.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel variant="hubSecondary">Garder</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    disabled={enCours}
+                    onClick={(e) => {
+                      // La confirmation reste ouverte pendant la suppression, supprimer() la ferme une fois l'idee partie.
+                      e.preventDefault();
+                      supprimer();
+                    }}
+                  >
                     Supprimer
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         ) : (
           <div className="flex flex-col gap-3 px-5 py-6">

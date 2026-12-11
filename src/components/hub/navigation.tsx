@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import type { IconeEntree } from "@/hub/modules";
 import { cn } from "@/lib/utils";
 import { abonnerReplis, basculerRepli, lireReplisMemorises, replisServeur } from "./replis";
@@ -20,14 +22,16 @@ export type EntreeNavigation = {
   badge?: number;
 };
 
-function Badge({ nombre }: { nombre?: number }) {
-  if (!nombre) return null;
-  return (
-    <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-4 text-primary-foreground">
-      {nombre > 99 ? "99+" : nombre}
-    </span>
-  );
+/** Le compte d'une entree, plafonne a « 99+ » pour tenir dans sa pastille. */
+function plafonner(nombre: number) {
+  return nombre > 99 ? "99+" : nombre;
 }
+
+/** Un onglet du telephone : un module, ou l'accueil, et ses pages. */
+export type OngletNavigation = EntreeNavigation & {
+  /** Plusieurs pages : elles se choisissent en haut de l'ecran. */
+  entrees: EntreeNavigation[];
+};
 
 export type SectionNavigation = {
   /** Vide pour les entrees sans intitule de section. */
@@ -70,16 +74,23 @@ function estEnfant(entree: EntreeNavigation, section: EntreeNavigation[]) {
 /**
  * La navigation du Hub, construite depuis le registre des modules filtre par
  * les droits. Sur grand ecran, une barre laterale avec ses sections et le
- * bloc de la personne connectee. Sur mobile, un en-tete qui nomme la page et
- * une barre d'onglets en bas, dans la zone sure du telephone.
+ * bloc de la personne connectee. Sur telephone, une barre d'onglets en bas,
+ * un par module, et un en-tete qui nomme la page, mene au profil et, dans un
+ * module de plusieurs pages, permet de passer de l'une a l'autre.
  */
 export default function Navigation({
   sections,
   onglets,
+  horsMenu,
+  lettres,
   blocUtilisateur,
 }: {
   sections: SectionNavigation[];
-  onglets: EntreeNavigation[];
+  onglets: OngletNavigation[];
+  /** Les pages sans entree de menu, que l'en-tete du telephone nomme quand meme. */
+  horsMenu: EntreeNavigation[];
+  /** Les initiales de la personne connectee, qui menent a son profil. */
+  lettres: string;
   blocUtilisateur: ReactNode;
 }) {
   const pathname = usePathname();
@@ -87,10 +98,15 @@ export default function Navigation({
   const replies = useSyncExternalStore(abonnerReplis, lireReplisMemorises, replisServeur);
   const toutes = sections.flatMap((section) => section.entrees);
   const active = routeActive(pathname, toutes);
-  const ongletActif = routeActive(pathname, onglets);
-  // L'en-tete mobile nomme la page d'apres l'entree active, qu'elle vienne
-  // des sections ou des seuls onglets, comme le profil.
-  const courante = toutes.find((entree) => entree.route === active) ?? onglets.find((entree) => entree.route === ongletActif);
+  const ongletActif = onglets.find((onglet) => onglet.entrees.some((entree) => entree.route === active));
+  const pages = ongletActif && ongletActif.entrees.length > 1 ? ongletActif.entrees : [];
+  const surProfil = couvre(pathname, "/hub/profil");
+  // L'en-tete du telephone nomme le module quand ses pages s'affichent
+  // dessous, sinon la page elle-meme.
+  const courante =
+    toutes.find((entree) => entree.route === active) ??
+    horsMenu.find((entree) => entree.route === routeActive(pathname, horsMenu));
+  const titre = pages.length > 0 ? ongletActif?.nom : courante && courante.route !== "/hub" ? courante.nom : "Hub UDA";
 
   return (
     <>
@@ -135,7 +151,11 @@ export default function Navigation({
                           >
                             <Icone className="size-4 shrink-0" aria-hidden="true" />
                             <span className="truncate">{parent.nom}</span>
-                            <Badge nombre={parent.badge} />
+                            {parent.badge ? (
+                              <Badge variant="compte" className="ml-auto">
+                                {plafonner(parent.badge)}
+                              </Badge>
+                            ) : null}
                           </Link>
                           {enfants.length > 0 ? (
                             <button
@@ -167,7 +187,11 @@ export default function Navigation({
                                   )}
                                 >
                                   <span className="truncate">{enfant.nom}</span>
-                                  <Badge nombre={enfant.badge} />
+                                  {enfant.badge ? (
+                                    <Badge variant="compte" className="ml-auto">
+                                      {plafonner(enfant.badge)}
+                                    </Badge>
+                                  ) : null}
                                 </Link>
                               </li>
                             ))}
@@ -186,45 +210,96 @@ export default function Navigation({
 
       <header className="zone-sure-haute shrink-0 border-b border-sidebar-border bg-sidebar md:hidden">
         <div className="flex h-14 items-center gap-3 px-4">
-          <Link href="/hub" className="flex shrink-0 items-center gap-2" aria-label="Accueil du Hub">
+          <Link href="/hub" className="shrink-0" aria-label="Accueil du Hub">
             <Image src="/assets/images/svg/logo-asturiana.svg" alt="" width={28} height={28} className="size-7" />
-            <span className="text-sm font-semibold">Hub UDA</span>
           </Link>
-          {courante && courante.route !== "/hub" ? (
-            <span className="min-w-0 truncate border-l border-sidebar-border pl-3 text-sm text-muted-foreground">
-              {courante.nom}
-            </span>
-          ) : null}
+          <p className="min-w-0 flex-1 truncate text-base font-semibold">{titre}</p>
+          <Link
+            href="/hub/profil"
+            aria-label="Profil"
+            aria-current={surProfil ? "page" : undefined}
+            className={cn("flex shrink-0 rounded-full", surProfil && "ring-2 ring-primary ring-offset-2 ring-offset-sidebar")}
+          >
+            <Avatar>
+              <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{lettres}</AvatarFallback>
+            </Avatar>
+          </Link>
         </div>
+
+        {pages.length > 0 ? (
+          <nav aria-label={`Pages du module ${ongletActif?.nom}`} className="px-4 pb-3">
+            <ul
+              className="grid gap-1 rounded-lg bg-background p-1"
+              style={{ gridTemplateColumns: `repeat(${pages.length}, minmax(0, 1fr))` }}
+            >
+              {pages.map((page) => (
+                <li key={page.route} className="min-w-0">
+                  <Link
+                    href={page.route}
+                    aria-current={page.route === active ? "page" : undefined}
+                    className={cn(
+                      "flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium",
+                      page.route === active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                    )}
+                  >
+                    <span className="truncate">{page.nom}</span>
+                    {page.badge ? <Badge variant="compte">{plafonner(page.badge)}</Badge> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
       </header>
 
+      {/* Dernier etage de la colonne du gabarit (order-last la place apres le
+          contenu), et non plus posee par-dessus : elle ne peut ni flotter au
+          milieu de l'ecran ni recouvrir la fin d'une page. */}
       <nav
         aria-label="Menu du Hub"
-        className="zone-sure-basse fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar md:hidden"
+        className="zone-sure-basse order-last shrink-0 border-t border-sidebar-border bg-sidebar md:hidden"
       >
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${onglets.length}, minmax(0, 1fr))` }}>
-          {onglets.map((entree) => {
-            const Icone = ICONES[entree.icone];
-            const estActive = entree.route === ongletActif;
+          {onglets.map((onglet) => {
+            const Icone = ICONES[onglet.icone];
+            const estActif = onglet === ongletActif;
             return (
-              <li key={entree.route} className="min-w-0">
+              <li key={onglet.route} className="min-w-0">
+                {/* Sans transition : on touche ces onglets des dizaines de fois
+                    par jour, l'etat doit changer sur-le-champ. La pastille
+                    autour de l'icone et du libelle dit l'onglet actif
+                    autrement que par la couleur. */}
                 <Link
-                  href={entree.route}
-                  aria-current={estActive ? "page" : undefined}
+                  href={onglet.route}
+                  aria-current={estActif ? (onglet.route === active ? "page" : "true") : undefined}
                   className={cn(
-                    "flex h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors",
-                    estActive ? "text-sidebar-primary" : "text-sidebar-foreground/65",
+                    "flex h-14 items-center justify-center px-1.5 text-[11px] font-medium",
+                    estActif ? "text-sidebar-primary" : "text-sidebar-foreground/65",
                   )}
                 >
-                  <span className="relative">
-                    <Icone className="size-5" aria-hidden="true" />
-                    {entree.badge ? (
-                      <span className="absolute -right-2.5 -top-1.5 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
-                        {entree.badge > 99 ? "99+" : entree.badge}
-                      </span>
-                    ) : null}
+                  <span
+                    className={cn(
+                      "flex w-full min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1",
+                      estActif && "bg-sidebar-primary/15",
+                    )}
+                  >
+                    {/* Un point plutot qu'un nombre : la bulle chiffree
+                        chevauchait l'icone. Le compte reste sur la page
+                        concernee, en haut de l'ecran. */}
+                    <span className="relative">
+                      <Icone className="size-5" aria-hidden="true" />
+                      {onglet.badge ? (
+                        <span
+                          className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-sidebar"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </span>
+                    <span className="max-w-full truncate">
+                      {onglet.nom}
+                      {onglet.badge ? <span className="sr-only">, {onglet.badge} en attente</span> : null}
+                    </span>
                   </span>
-                  <span className="max-w-full truncate">{entree.nom}</span>
                 </Link>
               </li>
             );

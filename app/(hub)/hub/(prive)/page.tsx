@@ -2,7 +2,7 @@ import { Cake, CalendarDays, ChevronRight, ClipboardList, Euro, Lightbulb, Radio
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Avis, EnTetePage, Etiquette, Panneau, Pastille, PastilleStatut, Vide } from "@/components/hub/mise-en-page";
+import { Avis, EnTetePage, Etiquette, Panneau, Pastille, PastilleStatut, Rien, Vide } from "@/components/hub/mise-en-page";
 import InvitationInstallation from "@/components/hub/push/invitation-installation";
 import { chargerAccueil } from "@/hub/accueil/donnees";
 import { COULEURS_STATUT, LIBELLES_STATUT } from "@/hub/calendrier/schema";
@@ -15,11 +15,6 @@ const LIEN =
 
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-
-/** Une ligne pour dire qu'un bloc n'a rien a montrer. */
-function Rien({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-3 text-sm text-muted-foreground">{children}</p>;
-}
 
 /** Le lien discret en haut a droite d'un bloc, vers la page complete. */
 function ToutVoir({ href, children = "Tout voir" }: { href: string; children?: ReactNode }) {

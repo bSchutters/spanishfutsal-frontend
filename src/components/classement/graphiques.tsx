@@ -17,7 +17,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import BoxModule from "../layout/boxModule";
+import { Card } from "../ui/card";
 
 export const description = "A linear area chart";
 
@@ -45,7 +45,7 @@ const chartConfig = {
 
 export default function Graphiques() {
   return (
-    <BoxModule className="flex flex-col ">
+    <Card className="flex flex-col ">
       <ChartContainer config={chartConfig} className="max-h-96">
         <LineChart
           accessibilityLayer
@@ -120,6 +120,6 @@ export default function Graphiques() {
           </Line>
         </LineChart>
       </ChartContainer>
-    </BoxModule>
+    </Card>
   );
 }

@@ -1,6 +1,6 @@
 import Image from "@/components/image-avec-repli";
 import Link from "next/link";
-import BoxModule from "../layout/boxModule";
+import { Card } from "../ui/card";
 import { Button } from "../ui/button";
 
 export default function JoinUs() {
@@ -8,7 +8,7 @@ export default function JoinUs() {
 
   return (
     <section className="lg:container w-11/12 lg:mt-40 lg:mb-20 mb-10 mt-10">
-      <BoxModule className="w-full flex p-10 relative">
+      <Card className="w-full flex p-10 relative">
         <div className="flex flex-col justify-between lg:gap-6 gap-4">
           <p className="font-bold font-marjorie italic lg:text-2xl">
             Soutenir le club
@@ -38,7 +38,7 @@ export default function JoinUs() {
             className="w-96 h-96 rounded-lg object-contain"
           />
         </div>
-      </BoxModule>
+      </Card>
     </section>
   );
 }

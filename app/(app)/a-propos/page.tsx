@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import Image from "@/components/image-avec-repli";
 import { Metadata } from "next";
@@ -139,16 +140,20 @@ export default function Apropos() {
               progresser ensemble.
             </p>
 
-            <div className="flex flex-wrap md:gap-4 gap-2 mt-2 uppercase italic font-bold">
+            {/* Les valeurs en liste, chacune une etiquette doree. Elles gardent
+                leur jaune plus clair, leur taille et leurs coins arrondis. */}
+            <ul className="flex flex-wrap md:gap-4 gap-2 mt-2 uppercase italic font-bold">
               {valeurs.map((valeur, index) => (
-                <p
+                <Badge
                   key={index}
-                  className="bg-spanish-accent-2-light/10 text-spanish-accent-2-light px-3 py-1.5 rounded-lg md:text-lg text-xs"
+                  asChild
+                  variant="spanishGold"
+                  className="text-spanish-accent-2-light px-3 py-1.5 rounded-lg md:text-lg text-xs"
                 >
-                  {valeur}
-                </p>
+                  <li>{valeur}</li>
+                </Badge>
               ))}
-            </div>
+            </ul>
             <Image
               src="/assets/images/webp/playing/11.webp"
               alt="Joueurs d'UD Asturiana en action sur le terrain - Match de futsal"
