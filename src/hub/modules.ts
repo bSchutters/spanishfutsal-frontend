@@ -72,7 +72,7 @@ export const MODULES = [
     icone: "radio",
     navigation: [
       { nom: "Direct", route: "/hub/direct", icone: "radio" },
-      { nom: "Retard", route: "/hub/direct/retard", icone: "megaphone" },
+      { nom: "Retard", route: "/hub/retard", icone: "megaphone" },
     ],
   },
   {

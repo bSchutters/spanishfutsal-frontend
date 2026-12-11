@@ -76,7 +76,7 @@ describe("le registre des modules", () => {
     expect(direct?.route).toBe("/hub/direct");
     expect(direct?.navigation).toEqual([
       { nom: "Direct", route: "/hub/direct", icone: "radio" },
-      { nom: "Retard", route: "/hub/direct/retard", icone: "megaphone" },
+      { nom: "Retard", route: "/hub/retard", icone: "megaphone" },
     ]);
   });
 

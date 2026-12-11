@@ -52,7 +52,7 @@ export async function annoncerLeRetard(saisie: unknown): Promise<Resultat<Annonc
     return { ok: false, erreur: "L'annonce n'a pas pu être enregistrée." };
   }
 
-  revalidatePath("/hub/direct/retard");
+  revalidatePath("/hub/retard");
   return { ok: true, donnees: annonce };
 }
 
@@ -65,6 +65,6 @@ export async function retirerLAnnonce(): Promise<Resultat> {
     return { ok: false, erreur: "L'annonce n'a pas pu être retirée." };
   }
 
-  revalidatePath("/hub/direct/retard");
+  revalidatePath("/hub/retard");
   return { ok: true };
 }
