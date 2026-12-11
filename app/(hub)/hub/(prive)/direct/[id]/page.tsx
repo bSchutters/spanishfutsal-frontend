@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 
 import CourbeAudience from "@/components/hub/direct/courbe-audience";
 import { EnTetePage, Panneau, Vide } from "@/components/hub/mise-en-page";
+import { Button } from "@/components/ui/button";
 import { formaterDate, formaterHeure } from "@/hub/dates";
 import {
   evolution,
@@ -151,13 +152,12 @@ export default async function PageDiffusion({
         titre={diffusion.affiche}
         description={quand}
         actions={
-          <Link
-            href="/hub/direct"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent/40"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Toutes les diffusions
-          </Link>
+          <Button asChild variant="hubSecondary" size="sm" className="text-xs">
+            <Link href="/hub/direct">
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              Toutes les diffusions
+            </Link>
+          </Button>
         }
       />
 

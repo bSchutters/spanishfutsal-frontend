@@ -10,13 +10,13 @@ import { toast } from "sonner";
 import { Pastille } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { enregistrerEvenement } from "@/hub/actions/evenements";
 import type { EvenementDetail, References, Visuel } from "@/hub/calendrier/donnees";
 import {
@@ -430,7 +430,7 @@ export default function FormulaireEvenement({
                               ))}
                           </SelectContent>
                         </Select>
-                        <p className="text-xs text-muted-foreground">Donne sa couleur à l&apos;événement dans le calendrier.</p>
+                        <FormDescription className="text-xs">Donne sa couleur à l&apos;événement dans le calendrier.</FormDescription>
                       </FormItem>
                     );
                   }}
@@ -724,30 +724,26 @@ export default function FormulaireEvenement({
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Jours</FormLabel>
-                          <div className="flex flex-wrap gap-2">
-                            {JOURS.map((j) => {
-                              const coche = field.value.includes(j.valeur);
-                              return (
-                                <Label
-                                  key={j.valeur}
-                                  className={
-                                    coche
-                                      ? "cursor-pointer rounded-md border border-primary bg-primary/15 px-2.5 py-1 text-sm"
-                                      : "cursor-pointer rounded-md border border-border px-2.5 py-1 text-sm text-muted-foreground"
-                                  }
-                                >
-                                  <Checkbox
-                                    className="sr-only"
-                                    checked={coche}
-                                    onCheckedChange={(v) =>
-                                      field.onChange(v ? [...field.value, j.valeur] : field.value.filter((x) => x !== j.valeur))
-                                    }
-                                  />
-                                  {j.libelle}
-                                </Label>
-                              );
-                            })}
-                          </div>
+                          <ToggleGroup
+                            type="multiple"
+                            variant="teinte"
+                            size="compact"
+                            spacing={2}
+                            aria-label="Jours"
+                            value={field.value}
+                            onValueChange={(v) => field.onChange(v as typeof field.value)}
+                            className="flex-wrap"
+                          >
+                            {JOURS.map((j) => (
+                              <ToggleGroupItem
+                                key={j.valeur}
+                                value={j.valeur}
+                                className="leading-none"
+                              >
+                                {j.libelle}
+                              </ToggleGroupItem>
+                            ))}
+                          </ToggleGroup>
                         </FormItem>
                       )}
                     />

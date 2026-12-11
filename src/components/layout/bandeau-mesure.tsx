@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   accordDonne,
   donnerLAccord,
@@ -63,13 +64,15 @@ export default function BandeauMesure() {
           Ce site utilise des cookies pour assurer son bon fonctionnement.
         </p>
 
-        <button
+        <Button
           type="button"
+          variant="spanishGold"
+          size="sm"
           onClick={donnerLAccord}
-          className="shrink-0 cursor-pointer rounded-md border-2 border-spanish-accent-2-dark bg-spanish-accent-2 px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-spanish-bg-dark transition-[scale,background-color] duration-200 ease-[var(--ease-out-strong)] hover:bg-spanish-accent-2-dark active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="shrink-0 text-[0.7rem]"
         >
           C&apos;est noté
-        </button>
+        </Button>
       </div>
     </div>
   );

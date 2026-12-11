@@ -1,5 +1,5 @@
 import BlocUtilisateur from "@/components/hub/bloc-utilisateur";
-import Navigation, { type EntreeNavigation, type SectionNavigation } from "@/components/hub/navigation";
+import Navigation, { type EntreeNavigation, type OngletNavigation, type SectionNavigation } from "@/components/hub/navigation";
 import RafraichirSession from "@/components/hub/rafraichir-session";
 import { estAdmin, modulesAccessibles } from "@/hub/droits";
 import { compterIdeesAVoter } from "@/hub/idees/donnees";
@@ -24,26 +24,47 @@ export default async function LayoutPrive({ children }: Readonly<{ children: Rea
   const avecBadge = (entree: EntreeNavigation): EntreeNavigation =>
     entree.route === "/hub/idees" && aVoter > 0 ? { ...entree, badge: aVoter } : entree;
 
-  const profil: EntreeNavigation = { nom: "Profil", route: "/hub/profil", icone: "user" };
+  const accueil: EntreeNavigation = { nom: "Accueil", route: "/hub", icone: "house" };
 
   // Sur grand ecran, le profil se rejoint par le menu du bloc utilisateur,
   // en bas de la barre laterale : il n'a pas de section a lui.
   const sections: SectionNavigation[] = [
-    { entrees: [{ nom: "Accueil", route: "/hub", icone: "house" }] },
+    { entrees: [accueil] },
     ...modules.map((module) => ({ titre: module.nom, entrees: module.navigation.map(avecBadge) })),
   ];
 
-  // Sur mobile, l'accueil se rejoint par la marque en haut : les onglets vont
-  // aux modules et au profil.
-  const onglets: EntreeNavigation[] = [...modules.flatMap((module) => module.navigation.map(avecBadge)), profil];
+  // Sur telephone, un onglet par module plus l'accueil, cinq au plus avec les
+  // quatre modules : une entree par page en donnait neuf, aux libelles coupes.
+  // Les pages d'un module se choisissent en haut de l'ecran, et son onglet
+  // reprend leurs badges.
+  const onglets: OngletNavigation[] = [
+    { ...accueil, entrees: [accueil] },
+    ...modules.map((module) => {
+      const entrees = module.navigation.map(avecBadge);
+      const badge = entrees.reduce((total, entree) => total + (entree.badge ?? 0), 0);
+      return { nom: module.nom, route: module.route, icone: module.icone, entrees, badge: badge || undefined };
+    }),
+  ];
+
+  // Les pages hors du menu, pour que l'en-tete du telephone les nomme : le
+  // titre de chaque page n'y est lu que par les lecteurs d'ecran.
+  const horsMenu: EntreeNavigation[] = [
+    { nom: "Profil", route: "/hub/profil", icone: "user" },
+    ...(estAdmin(session.user) ? [{ nom: "Membres et droits", route: "/hub/membres", icone: "user" as const }] : []),
+  ];
 
   return (
-    <div className="flex h-dvh flex-col md:pl-60">
-      {/* L'en-tete mobile est un enfant de cette colonne : sa hauteur compte
-          dans les 100 dvh, et la page elle-meme n'a jamais rien a faire defiler. */}
+    <div data-hub-prive className="fixed inset-0 flex flex-col md:pl-60">
+      {/* Accrochee aux quatre bords de l'ecran plutot que mesuree en dvh :
+          l'unite se trompait dans l'app installee sur iPhone et bougeait avec
+          les barres du navigateur. L'en-tete, le contenu et la barre d'onglets
+          du telephone sont les trois etages de cette colonne : ils se
+          partagent la hauteur reelle, sans rien a deviner ni a reserver. */}
       <Navigation
         sections={sections}
         onglets={onglets}
+        horsMenu={horsMenu}
+        lettres={initiales(session.user)}
         blocUtilisateur={
           <BlocUtilisateur
             nom={nomAffiche(session.user)}
@@ -54,7 +75,7 @@ export default async function LayoutPrive({ children }: Readonly<{ children: Rea
         }
       />
       <RafraichirSession exp={session.exp} />
-      <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)] pt-5 sm:px-6 md:px-8 md:py-6">
+      <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-y-contain px-4 pb-4 pt-5 sm:px-6 md:px-8 md:py-6">
         {children}
       </main>
     </div>

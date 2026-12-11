@@ -5,17 +5,10 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Panneau, PastilleStatut } from "@/components/hub/mise-en-page";
+import { Panneau, PastilleStatut, Rien } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { enregistrerPaiement, passerCommandeesChezJoma } from "@/hub/actions/pack";
 import { formaterDateCourte, formaterHeure } from "@/hub/dates";
@@ -69,22 +62,16 @@ async function telechargerPdf(corps: Record<string, unknown>): Promise<void> {
 
 /** Une barre qui se remplit jusqu'au minimum Joma, verte une fois atteint. */
 function BarreMinimum({ montant, libelle }: { montant: number; libelle: string }) {
-  const { atteint, part } = avancementJoma(montant);
+  const { atteint } = avancementJoma(montant);
   return (
-    <div
-      role="progressbar"
+    <Progress
       aria-label={libelle}
-      aria-valuemin={0}
-      aria-valuemax={MINIMUM_JOMA}
-      aria-valuenow={Math.min(montant, MINIMUM_JOMA)}
-      aria-valuetext={`${formaterPrix(montant)} sur ${formaterPrix(MINIMUM_JOMA)}`}
-      className="h-2 overflow-hidden rounded-full bg-secondary"
-    >
-      <div
-        className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
-        style={{ width: `${part * 100}%`, backgroundColor: atteint ? COULEURS_STATUT_COMMANDE.delivered : "var(--primary)" }}
-      />
-    </div>
+      value={Math.min(montant, MINIMUM_JOMA)}
+      max={MINIMUM_JOMA}
+      getValueLabel={() => `${formaterPrix(montant)} sur ${formaterPrix(MINIMUM_JOMA)}`}
+      className="bg-secondary"
+      indicatorStyle={atteint ? { backgroundColor: COULEURS_STATUT_COMMANDE.delivered } : undefined}
+    />
   );
 }
 
@@ -186,71 +173,73 @@ function PreparationJoma({
     });
 
   return (
-    <Dialog open={ouvert} onOpenChange={(o) => !o && onFermer()}>
-      {/* Une seule colonne qui ne s'elargit jamais au contenu : les longs noms Joma passent a la ligne. */}
-      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Commande Joma</DialogTitle>
-          <DialogDescription>
+    <Fenetre open={ouvert} onOpenChange={(o) => !o && onFermer()}>
+      <FenetreContenu className="sm:max-w-2xl">
+        <FenetreEntete>
+          <FenetreTitre>Commande Joma</FenetreTitre>
+          <FenetreDescription>
             {pluriel(commandes.length, "commande")} cochée{commandes.length > 1 ? "s" : ""}. Décochez un article pour le laisser hors du PDF ;
             une commande dont tout est écarté reste « Reçue ».
-          </DialogDescription>
-        </DialogHeader>
+          </FenetreDescription>
+        </FenetreEntete>
 
-        <ul className="flex flex-col gap-2">
-          {articles.map(([nom, quantite]) => (
-            <li key={nom}>
-              <label className="flex cursor-pointer items-center gap-3 text-sm">
-                <Checkbox
-                  checked={!ecartes.has(nom)}
-                  onCheckedChange={(c) =>
-                    setEcartes((x) => {
-                      const suivant = new Set(x);
-                      if (c === true) suivant.delete(nom);
-                      else suivant.add(nom);
-                      return suivant;
-                    })
-                  }
-                />
-                <span className="flex-1">{nom}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{pluriel(quantite, "pièce")}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-
-        <div className="rounded-md border border-border">
-          <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
-            Dans le PDF : {pluriel(recap.pieces, "pièce")} sur {pluriel(recap.totaux.length, "ligne")}, sans les flocages.
-          </p>
-          <div className="flex flex-col gap-2 border-b border-border px-3 py-2">
-            <p className="flex items-baseline justify-between gap-3 text-xs">
-              <span className="text-muted-foreground">Montant de la commande</span>
-              <span className="tabular-nums">
-                <span className="font-semibold">{formaterPrix(montant)}</span>
-                <span className="text-muted-foreground"> sur {formaterPrix(MINIMUM_JOMA)} minimum</span>
-              </span>
-            </p>
-            <BarreMinimum montant={montant} libelle="Montant de la commande Joma" />
-            {minimum.atteint ? null : (
-              <p className="text-xs" style={{ color: COULEURS_STATUT_COMMANDE.received }}>
-                Il manque {formaterPrix(minimum.reste)} pour atteindre le minimum Joma.
-              </p>
-            )}
-          </div>
-          <ul className="max-h-48 divide-y divide-border overflow-y-auto text-xs">
-            {recap.totaux.map((t) => (
-              <li key={[t.reference, t.article, t.couleur, t.taille].join("|")} className="flex items-center gap-2 px-3 py-1.5">
-                <span className="w-24 shrink-0 truncate font-mono text-muted-foreground">{t.reference || "sans réf."}</span>
-                <span className="min-w-0 flex-1 break-words">{[t.article, t.couleur].filter(Boolean).join(" ")}</span>
-                <span className="shrink-0">{t.taille || "-"}</span>
-                <span className="w-8 shrink-0 text-right font-semibold tabular-nums">{t.quantite}</span>
+        {/* Le corps defile seul, sans jamais s'elargir au contenu : les longs noms Joma passent a la ligne. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-5 py-4">
+          <ul className="flex flex-col gap-2">
+            {articles.map(([nom, quantite]) => (
+              <li key={nom}>
+                <label className="flex cursor-pointer items-center gap-3 text-sm">
+                  <Checkbox
+                    checked={!ecartes.has(nom)}
+                    onCheckedChange={(c) =>
+                      setEcartes((x) => {
+                        const suivant = new Set(x);
+                        if (c === true) suivant.delete(nom);
+                        else suivant.add(nom);
+                        return suivant;
+                      })
+                    }
+                  />
+                  <span className="flex-1">{nom}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{pluriel(quantite, "pièce")}</span>
+                </label>
               </li>
             ))}
           </ul>
+
+          <div className="rounded-md border border-border">
+            <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
+              Dans le PDF : {pluriel(recap.pieces, "pièce")} sur {pluriel(recap.totaux.length, "ligne")}, sans les flocages.
+            </p>
+            <div className="flex flex-col gap-2 border-b border-border px-3 py-2">
+              <p className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="text-muted-foreground">Montant de la commande</span>
+                <span className="tabular-nums">
+                  <span className="font-semibold">{formaterPrix(montant)}</span>
+                  <span className="text-muted-foreground"> sur {formaterPrix(MINIMUM_JOMA)} minimum</span>
+                </span>
+              </p>
+              <BarreMinimum montant={montant} libelle="Montant de la commande Joma" />
+              {minimum.atteint ? null : (
+                <p className="text-xs" style={{ color: COULEURS_STATUT_COMMANDE.received }}>
+                  Il manque {formaterPrix(minimum.reste)} pour atteindre le minimum Joma.
+                </p>
+              )}
+            </div>
+            <ul className="max-h-48 divide-y divide-border overflow-y-auto text-xs">
+              {recap.totaux.map((t) => (
+                <li key={[t.reference, t.article, t.couleur, t.taille].join("|")} className="flex items-center gap-2 px-3 py-1.5">
+                  <span className="w-24 shrink-0 truncate font-mono text-muted-foreground">{t.reference || "sans réf."}</span>
+                  <span className="min-w-0 flex-1 break-words">{[t.article, t.couleur].filter(Boolean).join(" ")}</span>
+                  <span className="shrink-0">{t.taille || "-"}</span>
+                  <span className="w-8 shrink-0 text-right font-semibold tabular-nums">{t.quantite}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-between">
           <Button type="button" variant="hubSecondary" disabled={enCours || recap.pieces === 0} onClick={passer}>
             <PackageCheck aria-hidden="true" />
             Marquer commandées
@@ -259,9 +248,9 @@ function PreparationJoma({
             <FileDown aria-hidden="true" />
             {telechargement ? "Création…" : "Télécharger le PDF"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </FenetreContenu>
+    </Fenetre>
   );
 }
 
@@ -458,7 +447,7 @@ export default function Commandes({
         }
       >
         {liste.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">Aucune commande ici.</p>
+          <Rien>Aucune commande ici.</Rien>
         ) : (
           <ul className="divide-y divide-border">
             {liste.map((c) => (

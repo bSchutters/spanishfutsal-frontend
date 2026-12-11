@@ -206,6 +206,49 @@ const couleurFluxDe = (doc: DocEvenement): string | null => {
   return typeof premier === "object" && premier ? (premier.color ?? null) : null;
 };
 
+/**
+ * Ce que les listes lisent d'un evenement, et rien d'autre.
+ *
+ * Sans cette selection, chaque ligne arrivait entiere : textes enrichis,
+ * visuels, modele, match lie, et a profondeur 1 chacune de ces relations
+ * etait relue et verifiee a son tour. Pour soixante posts, cela faisait
+ * l'essentiel du temps de la page. Les membres lies (responsables, auteur)
+ * ne sont lus que pour leur identifiant.
+ */
+const CHAMPS_LISTE = {
+  title: true,
+  starts_at: true,
+  ends_at: true,
+  all_day: true,
+  cancelled: true,
+  type: true,
+  primary_feed: true,
+  feeds: true,
+  responsibles: true,
+  created_by: true,
+  status: true,
+  source: true,
+  recurrence: true,
+  location_name: true,
+} as const;
+
+const CHAMPS_POST = {
+  title: true,
+  starts_at: true,
+  status: true,
+  type: true,
+  primary_feed: true,
+  feeds: true,
+  networks: true,
+  format: true,
+  caption: true,
+  visuals_link: true,
+  responsibles: true,
+} as const;
+
+/** Des membres lies, seul l'identifiant sert aux listes. */
+const MEMBRES_REDUITS = { users: { first_name: true } } as const;
+
 const recurrenceDe = (doc: DocEvenement): Recurrence | null => (doc.recurrence as Recurrence | null) ?? null;
 
 /** Les visuels d'un post, tels que la collection hub-media les rend a profondeur 1. */
@@ -262,6 +305,8 @@ export async function listerEvenements(
       sort: "starts_at",
       limit: 500,
       depth: 1,
+      select: CHAMPS_LISTE,
+      populate: MEMBRES_REDUITS,
       overrideAccess: false,
       user,
     }),
@@ -443,6 +488,8 @@ export async function listerPostsAFaire(user: Utilisateur, seulementLesMiens: bo
     sort: "starts_at",
     limit: 300,
     depth: 1,
+    select: CHAMPS_POST,
+    populate: MEMBRES_REDUITS,
     overrideAccess: false,
     user,
   });

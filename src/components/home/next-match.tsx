@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 
 import { lectureDuDirect, useLiveStore } from "@/store/useLiveStore";
 import { cn } from "@/lib/utils";
-import BoxModule from "../layout/boxModule";
+import { PointDirect } from "../live/point-direct";
 import Team from "../team";
+import { Badge } from "../ui/badge";
+import { Card } from "../ui/card";
 
 import type { Match } from "@/lib/getMatchs";
 import Link from "next/link";
@@ -115,13 +117,13 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
         </div>
       )}
       {enDirect && (
-        <div className="absolute sm:-top-6 -top-4 sm:p-2 p-1 w-36 flex items-center justify-center gap-2 bg-red-600 text-white italic rounded-md text-sm font-bold uppercase">
-          <span className="relative flex size-2 items-center justify-center">
-            <span className="absolute size-2 rounded-full bg-white" />
-            <span className="absolute size-2 animate-ping rounded-full bg-white" />
-          </span>
+        <Badge
+          variant="direct"
+          className="absolute sm:-top-6 -top-4 sm:p-2 p-1 w-36 gap-2 italic text-sm"
+        >
+          <PointDirect />
           en direct
-        </div>
+        </Badge>
       )}
       {status === "live" && !enDirect && (
         <div className="absolute sm:-top-6 -top-4 sm:p-2 p-1 w-40 flex items-center justify-center bg-spanish-accent text-spanish-bg italic rounded-md text-sm font-bold">
@@ -194,7 +196,7 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
   );
 
   return (
-    <BoxModule
+    <Card
       className={cn(
         "relative lg:-mt-24 -mt-16 z-20 p-6  2xl:w-1/3 xl:w-2/5 lg:w-3/5 sm:w-2/3 w-5/6 flex flex-col md:flex-row gap-4 items-center justify-center hover:bg-spanish-bg-dark-minus cursor-pointer transition-colors duration-300",
         enDirect
@@ -229,6 +231,6 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
           {contenu}
         </Link>
       )}
-    </BoxModule>
+    </Card>
   );
 }

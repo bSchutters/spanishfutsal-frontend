@@ -1,18 +1,31 @@
 "use client";
 
-import { Check, ChevronDown, GripVertical, ImagePlus, Loader2, Plus, Shirt, Star, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, GripVertical, ImagePlus, Plus, Shirt, Star, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Etiquette, Panneau } from "@/components/hub/mise-en-page";
+import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
+import { Etiquette, Panneau, Rien } from "@/components/hub/mise-en-page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { enregistrerArticle, reordonnerArticles, supprimerArticle } from "@/hub/actions/pack";
 import { formaterPrix, prixJoueur, referenceComplete, tagsDuCatalogue, tauxRemise } from "@/hub/pack/calculs";
 import {
@@ -258,7 +271,7 @@ function PhotosCouleur({
         disabled={enCours > 0 || photos.length >= PHOTOS_MAX}
         onClick={() => entree.current?.click()}
       >
-        {enCours > 0 ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+        {enCours > 0 ? <Spinner aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
         {enCours > 0 ? "Dépôt…" : photos.length >= PHOTOS_MAX ? `${PHOTOS_MAX} photos au plus` : photos.length > 0 ? "Ajouter des photos" : "Photos"}
       </Button>
     </div>
@@ -305,9 +318,9 @@ function ChampTags({ tags, onChange, connus }: { tags: string[]; onChange: (tags
         >
           {tags.length > 0 ? (
             tags.map((t) => (
-              <span key={t} className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-medium text-primary">
+              <Badge key={t} variant="doux">
                 {t}
-              </span>
+              </Badge>
             ))
           ) : (
             <span className="px-1 text-sm text-muted-foreground">Choisir ou créer des tags…</span>
@@ -403,8 +416,11 @@ const remettre = (disposition: DispositionFlocage, cles: CoteDisposition[]): Dis
 });
 
 /**
- * Un bloc de la fiche : un titre, une phrase, une action dans l'en-tete (un
- * interrupteur), puis son contenu. Sans contenu, l'en-tete se suffit.
+ * Un bloc a interrupteur de la fiche : un titre, une phrase, l'interrupteur
+ * dans l'en-tete, puis son contenu. Pas un Panneau : sans contenu, l'en-tete
+ * se suffit, sans trait dessous ; l'interrupteur reste en haut quand la phrase
+ * passe sur deux lignes ; et le bloc recoit les evenements qui tournent
+ * l'apercu vers la face ou le dos.
  */
 function Bloc({
   titre,
@@ -445,22 +461,25 @@ function Groupe({ titre, action, children }: { titre: string; action?: React.Rea
 function ChoixCouleur({ variantes, choisie, onChoisir }: { variantes: VarianteFormulaire[]; choisie: string; onChoisir: (cle: string) => void }) {
   if (variantes.length < 2) return null;
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Couleur de l'aperçu">
+    <ToggleGroup
+      type="single"
+      variant="puce"
+      size="compact"
+      spacing={1.5}
+      value={choisie}
+      onValueChange={(cle) => cle && onChoisir(cle)}
+      aria-label="Couleur de l'aperçu"
+      className="flex-wrap"
+    >
       {variantes.map((v) => (
-        <button
+        <ToggleGroupItem
           key={v.cle}
-          type="button"
-          aria-pressed={v.cle === choisie}
-          onClick={() => onChoisir(v.cle)}
-          className={cn(
-            "rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-            v.cle === choisie ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground",
-          )}
+          value={v.cle}
         >
           {v.couleur || "Sans nom"}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   );
 }
 
@@ -515,6 +534,7 @@ function ApercuArticle({
   const principale = variante.photos[0];
   const photoDos = variante.photos.find((p) => p.id === variante.photoDosId) ?? null;
   const dos = vue === "dos" && photoDos !== null;
+  const affiche: Vue = dos ? "dos" : "face";
   const photo = dos && photoDos ? photoDos : principale;
   // Le logo de la face avant ne se pose pas sur une photo principale qui serait celle du dos.
   const logoAvant = disposition.logoAvant && principale.id !== variante.photoDosId;
@@ -523,28 +543,32 @@ function ApercuArticle({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <ChoixCouleur variantes={avecPhotos} choisie={variante.cle} onChoisir={onCouleur} />
-        <div className="ms-auto inline-flex rounded-md bg-secondary p-0.5" role="group" aria-label="Côté de l'article">
+        <ToggleGroup
+          type="single"
+          variant="segment"
+          spacing={0.5}
+          value={affiche}
+          // Toucher le cote affiche le garde choisi, sans le decocher.
+          onValueChange={(cote) => onVue((cote || affiche) as Vue)}
+          aria-label="Côté de l'article"
+          className="ms-auto bg-secondary p-0.5"
+        >
           {(["face", "dos"] as const).map((cote) => {
-            const actif = (cote === "dos") === dos;
             const sansDos = cote === "dos" && !photoDos;
             return (
-              <button
+              <ToggleGroupItem
                 key={cote}
-                type="button"
-                aria-pressed={actif}
+                value={cote}
                 disabled={sansDos}
                 title={sansDos ? "Marquez la photo de dos de cette couleur : bouton « Dos » sur sa vignette." : undefined}
-                onClick={() => onVue(cote)}
-                className={cn(
-                  "rounded px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                  actif ? "bg-background text-foreground shadow-sm" : "text-muted-foreground enabled:hover:text-foreground",
-                )}
+                // Desactive, le bouton garde le pointeur : son titre explique comment marquer la photo de dos.
+                className="h-6 px-3 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {cote === "face" ? "Face" : "Dos"}
-              </button>
+              </ToggleGroupItem>
             );
           })}
-        </div>
+        </ToggleGroup>
       </div>
       <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -787,7 +811,7 @@ function FicheArticle({
           Sur telephone, tout se suit : l'apercu arrive juste avant les reglages du logo et du flocage.
         */}
         <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,30rem)] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-8">
-          <Bloc titre="L'article" className="lg:col-start-1">
+          <Panneau titre="L'article" niveau="h3" className="lg:col-start-1">
             <div className="flex flex-col gap-4 p-4">
               <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
                 <div className="flex flex-col gap-1.5">
@@ -856,9 +880,9 @@ function FicheArticle({
                 <Switch checked={actif} onCheckedChange={setActif} aria-label="Dans le catalogue" />
               </label>
             </div>
-          </Bloc>
+          </Panneau>
 
-          <Bloc titre="Prix" description="Le prix Joma, logo du club compris, puis la remise du club." className="lg:col-start-1">
+          <Panneau titre="Prix" description="Le prix Joma, logo du club compris, puis la remise du club." niveau="h3" className="lg:col-start-1">
             <div className="grid gap-4 p-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="article-prix">Prix catalogue (€)</Label>
@@ -909,11 +933,12 @@ function FicheArticle({
                 ) : null}
               </span>
             </div>
-          </Bloc>
+          </Panneau>
 
-          <Bloc
+          <Panneau
             titre="Couleurs et photos"
             description="Chacune avec son code couleur Joma et ses photos ; la première photo est la principale. Une seule couleur peut rester sans nom."
+            niveau="h3"
             className="lg:col-start-1"
           >
             <div className="flex flex-col gap-3 p-4">
@@ -1035,7 +1060,7 @@ function FicheArticle({
                 Ajouter une couleur
               </Button>
             </div>
-          </Bloc>
+          </Panneau>
 
           <section aria-label="Aperçu" className="lg:sticky lg:top-5 lg:col-start-2 lg:row-span-5 lg:row-start-1 lg:self-start">
             <ApercuArticle
@@ -1107,25 +1132,31 @@ function FicheArticle({
         </Button>
       </div>
 
-      <Dialog open={confirmation} onOpenChange={setConfirmation}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer « {article?.nom} » ?</DialogTitle>
-            <DialogDescription>
+      <AlertDialog open={confirmation} onOpenChange={setConfirmation}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer « {article?.nom} » ?</AlertDialogTitle>
+            <AlertDialogDescription>
               Il disparaît du catalogue et de la page des joueurs. Les commandes déjà passées gardent leurs lignes, avec leur nom, leur
               référence et leur prix. Pour le cacher sans le supprimer, décochez plutôt « Dans le catalogue ».
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="hubSecondary" onClick={() => setConfirmation(false)}>
-              Garder
-            </Button>
-            <Button type="button" variant="hub" className="bg-destructive text-white hover:bg-destructive/90" disabled={enCours} onClick={() => void supprimer()}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="hubSecondary">Garder</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={enCours}
+              onClick={(e) => {
+                // La fenetre se ferme une fois la suppression faite, pas au clic.
+                e.preventDefault();
+                void supprimer();
+              }}
+            >
               Supprimer l&apos;article
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }
@@ -1255,7 +1286,7 @@ export default function Catalogue({
       }
     >
       {articles.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">Aucun article pour l&apos;instant.</p>
+        <Rien>Aucun article pour l&apos;instant.</Rien>
       ) : (
         <>
           {triable ? <p className="px-4 pt-3 text-xs text-muted-foreground">Glissez les articles pour changer leur ordre sur la page des joueurs.</p> : null}
@@ -1332,9 +1363,7 @@ export default function Catalogue({
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-sm font-medium">{a.nom}</span>
                       {a.tags.map((t) => (
-                        <span key={t} className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] text-muted-foreground">
-                          {t}
-                        </span>
+                        <Etiquette key={t}>{t}</Etiquette>
                       ))}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
@@ -1363,16 +1392,16 @@ export default function Catalogue({
       )}
 
       {/* Une fenetre centree, presque plein ecran, plutot qu'un panneau glisse depuis le bord. */}
-      <Dialog open={ouverture.ouvert} onOpenChange={(o) => !o && fermer()}>
-        <DialogContent
-          className="flex h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:h-[calc(100dvh-3rem)] sm:max-w-[min(88rem,calc(100%-3rem))]"
+      <Fenetre open={ouverture.ouvert} onOpenChange={(o) => !o && fermer()}>
+        <FenetreContenu
+          className="h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] sm:h-[calc(100dvh-3rem)] sm:max-w-[min(88rem,calc(100%-3rem))]"
           // Pas de clavier qui surgit sur telephone a l'ouverture : le nom n'est pas forcement ce qu'on vient changer.
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pe-12 text-start lg:px-8">
-            <DialogTitle>{ouverture.article ? ouverture.article.nom : "Nouvel article"}</DialogTitle>
-            <DialogDescription>Un article Joma du pack : son prix, ses couleurs et son marquage, avec l&apos;aperçu du joueur.</DialogDescription>
-          </DialogHeader>
+          <FenetreEntete className="lg:px-8">
+            <FenetreTitre>{ouverture.article ? ouverture.article.nom : "Nouvel article"}</FenetreTitre>
+            <FenetreDescription>Un article Joma du pack : son prix, ses couleurs et son marquage, avec l&apos;aperçu du joueur.</FenetreDescription>
+          </FenetreEntete>
           {/* Garde la fiche pendant l'animation de fermeture ; la cle la remonte a chaque ouverture. */}
           {ouverture.cle > 0 ? (
             <FicheArticle
@@ -1385,8 +1414,8 @@ export default function Catalogue({
               onSupprime={supprime}
             />
           ) : null}
-        </DialogContent>
-      </Dialog>
+        </FenetreContenu>
+      </Fenetre>
     </Panneau>
   );
 }

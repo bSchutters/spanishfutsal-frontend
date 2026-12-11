@@ -3,14 +3,14 @@
 import { cn } from "@/lib/utils";
 import type { Match } from "@/lib/getMatchs";
 import type { Ranking } from "@/lib/getRankings";
-import { Separator } from "@radix-ui/react-separator";
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
-import BoxModule from "../layout/boxModule";
 import Team from "../team";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Card } from "../ui/card";
+import { Separator } from "../ui/separator";
 
 export default function ResultAndStanding({
   matchs,
@@ -67,9 +67,9 @@ export default function ResultAndStanding({
             <Link href="/matchs">voir tous les résultats</Link>
           </Button>
         </div>
-        <BoxModule className="flex flex-col gap-6">
+        <Card className="flex flex-col gap-6">
           <div className="flex justify-between w-full">
-            <Badge className="uppercase bg-spanish-accent-2-light/10 text-spanish-accent-2 font-bold">
+            <Badge variant="spanishGold">
               {lastFinishedMatch.matchDate.toLocaleDateString("fr-FR", {
                 day: "2-digit",
                 month: "long",
@@ -77,7 +77,7 @@ export default function ResultAndStanding({
               })}{" "}
               • {lastFinishedMatch.time}
             </Badge>
-            <Badge className="uppercase bg-spanish-accent-2-light/10 text-spanish-accent-2 font-bold">
+            <Badge variant="spanishGold">
               {["AMICAL", "TOURNOIS"].includes(lastFinishedMatch.serieReference)
                 ? lastFinishedMatch.competitionName
                 : `LFFS ${lastFinishedMatch.competitionName}`}
@@ -105,16 +105,24 @@ export default function ResultAndStanding({
             />
           </div>
           <div className="flex gap-2 items-center justify-center w-full">
-            <Badge className="uppercase bg-spanish-accent-2-light/10 text-spanish-accent-2 font-bold">
+            <Badge variant="spanishGold">
               <MapPin />
               <p className="text-sm font-semibold">
                 {lastFinishedMatch.venueName}
               </p>
             </Badge>
           </div>
-        </BoxModule>
+        </Card>
       </div>
-      <Separator className="w-0.5 rounded-full bg-spanish-bg-lighter" />
+      {/* Visible en ligne seulement, ou il s'etire sur la hauteur des blocs.
+          En colonne il ne fait aucune hauteur mais reste un enfant de la
+          section : il double l'ecart entre les deux blocs, comme avant. Non
+          decoratif, comme le separateur Radix qu'il remplace. */}
+      <Separator
+        orientation="vertical"
+        decorative={false}
+        className="self-stretch rounded-full bg-spanish-bg-lighter data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-0.5"
+      />
       {/* Standing  */}
       <div className=" lg:w-1/2 w-full flex flex-col lg:gap-6 gap-4">
         <div className="flex justify-between items-center w-full">
@@ -123,7 +131,7 @@ export default function ResultAndStanding({
             <Link href="/classement">voir le classement complet</Link>
           </Button>
         </div>
-        <BoxModule className="flex flex-col h-full">
+        <Card className="flex flex-col h-full">
           {/* Meme gris que l'en-tete de la page classement : l'ancien bleu
               (#364a68 sur #122642) faisait un contraste de 1,7 pour 4,5 exige. */}
           <div className="flex justify-between items-center w-full font-bold uppercase text-white/70">
@@ -184,7 +192,7 @@ export default function ResultAndStanding({
               </div>
             ))}
           </div>
-        </BoxModule>
+        </Card>
       </div>
     </section>
   );

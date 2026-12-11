@@ -4,6 +4,7 @@ import { Plus, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Etiquette } from "@/components/hub/mise-en-page";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { JoueurFiche } from "@/hub/joueurs/donnees";
 import { numerosEnDoublon, trierJoueurs } from "@/hub/joueurs/schema";
@@ -26,16 +27,21 @@ function Numero({ valeur, doublon }: { valeur: number | null; doublon: boolean }
 }
 
 /** Les photos du site sont des detoures en hauteur : le cadrage se cale sur le haut, la ou est le visage. */
-function Avatar({ photo }: { photo: JoueurFiche["photo"] }) {
+function PhotoJoueur({ photo }: { photo: JoueurFiche["photo"] }) {
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary/40">
+    <Avatar className="border border-border bg-secondary/40">
       {photo ? (
+        // Une img simple plutot qu'AvatarImage : celui-ci precharge chaque
+        // photo par un new Image(), sans tenir compte de loading="lazy", et
+        // l'effectif entier partirait d'un coup.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photo.url} alt="" className="size-full object-cover object-top" loading="lazy" />
       ) : (
-        <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
+        <AvatarFallback className="bg-transparent">
+          <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
+        </AvatarFallback>
       )}
-    </span>
+    </Avatar>
   );
 }
 
@@ -81,7 +87,7 @@ function Groupe({
             >
               <span className="flex justify-center">{avecNumeros ? <Numero valeur={j.numero} doublon={j.numero !== null && j.actif && doublons.has(j.numero)} /> : null}</span>
               <span className="flex min-w-0 items-center gap-3">
-                <Avatar photo={j.photo} />
+                <PhotoJoueur photo={j.photo} />
                 <span className="min-w-0 text-sm leading-tight">
                   <span className="font-medium">{j.nom.toUpperCase()}</span> {j.prenom}
                 </span>

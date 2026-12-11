@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /** L'en-tete d'une page du Hub : le titre, une phrase, et les actions a droite. */
@@ -31,21 +32,25 @@ export function Panneau({
   titre,
   description,
   actions,
+  niveau = "h2",
   children,
   className,
 }: {
-  titre?: string;
+  titre?: ReactNode;
   description?: string;
   actions?: ReactNode;
+  /** Le niveau du titre : h3 pour un panneau range sous un titre de page. */
+  niveau?: "h2" | "h3";
   children: ReactNode;
   className?: string;
 }) {
+  const Titre = niveau;
   return (
     <section className={cn("rounded-lg border border-border bg-card", className)}>
       {titre ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold">{titre}</h2>
+            <Titre className="text-sm font-semibold">{titre}</Titre>
             {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
           </div>
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -66,18 +71,28 @@ export function Ligne({ libelle, children }: { libelle: string; children: ReactN
   );
 }
 
-/** Une etiquette courte, pour un niveau ou un statut. */
+/** Une ligne de fiche dans une fenetre : le libelle sur 7 rem, la valeur a cote, empiles sur mobile. */
+export function LigneFiche({ titre, children }: { titre: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3">
+      <span className="text-xs font-medium text-muted-foreground sm:pt-0.5 sm:text-sm">{titre}</span>
+      <div className="min-w-0 text-sm">{children}</div>
+    </div>
+  );
+}
+
+/** Une etiquette courte, pour un niveau ou un statut : un Badge du Hub. */
 export function Etiquette({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-5 items-center rounded-md bg-secondary px-1.5 text-[11px] font-medium text-secondary-foreground",
-        className,
-      )}
-    >
+    <Badge variant="secondary" className={cn("h-5 px-1.5 py-0 text-[11px]", className)}>
       {children}
-    </span>
+    </Badge>
   );
+}
+
+/** Une ligne pour dire qu'un panneau n'a rien a montrer. */
+export function Rien({ children }: { children: ReactNode }) {
+  return <p className="px-4 py-3 text-sm text-muted-foreground">{children}</p>;
 }
 
 /** Un etat vide : une phrase, sans decoration. */

@@ -1,6 +1,13 @@
 "use client";
 
-import BoxModule from "@/components/layout/boxModule";
+import { Card } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { Ranking } from "@/lib/getRankings";
 import { useRankingStore } from "@/store/useRankingStore";
@@ -62,29 +69,26 @@ export default function ClassementClient({
             prefetch="rankings"
           />
         </div>
-        <BoxModule className="flex flex-col h-full">
+        <Card className="flex flex-col h-full">
           <div className="flex justify-between items-center w-full font-bold uppercase text-white/70 p-2">
             <p>équipes</p>
           </div>
           <div className="w-full flex flex-col gap-1 p-2">
             {Array.from({ length: 12 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex justify-between items-center p-2 animate-pulse"
-              >
+              <div key={i} className="flex justify-between items-center p-2">
                 <div className="flex gap-4 items-center">
-                  <div className="w-4 h-4 bg-spanish-bg-lighter rounded" />
-                  <div className="w-8 h-8 bg-spanish-bg-lighter rounded-full" />
-                  <div className="w-32 h-4 bg-spanish-bg-lighter rounded" />
+                  <Skeleton className="w-4 h-4 bg-spanish-bg-lighter rounded" />
+                  <Skeleton className="w-8 h-8 bg-spanish-bg-lighter rounded-full" />
+                  <Skeleton className="w-32 h-4 bg-spanish-bg-lighter rounded" />
                 </div>
                 <div className="flex gap-4">
-                  <div className="w-8 h-4 bg-spanish-bg-lighter rounded" />
-                  <div className="w-8 h-4 bg-spanish-bg-lighter rounded" />
+                  <Skeleton className="w-8 h-4 bg-spanish-bg-lighter rounded" />
+                  <Skeleton className="w-8 h-4 bg-spanish-bg-lighter rounded" />
                 </div>
               </div>
             ))}
           </div>
-        </BoxModule>
+        </Card>
       </div>
     );
   }
@@ -101,7 +105,7 @@ export default function ClassementClient({
             prefetch="rankings"
           />
         </div>
-        <BoxModule className="flex flex-col h-full">
+        <Card className="flex flex-col h-full">
           <div className="flex justify-between items-center w-full font-bold uppercase text-white/70">
             <p>équipes</p>
             <div className="flex gap-4 items-center p-2 ">
@@ -122,14 +126,19 @@ export default function ClassementClient({
           </div>
           <div className="w-full flex flex-col">
             {rankings.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
-                <p className="font-marjorie text-xl font-bold italic">
-                  Classement pas encore disponible
-                </p>
-                <p className="text-sm text-white/70">
-                  Il sera affiché dès sa publication par la LFFS.
-                </p>
-              </div>
+              // Les marges, la typo et le retour a la ligne d'avant : Empty
+              // pose des marges plus larges, un titre plus petit et des
+              // lignes equilibrees.
+              <Empty className="px-6 py-14 text-wrap md:px-6 md:py-14">
+                <EmptyHeader className="max-w-none">
+                  <EmptyTitle className="font-marjorie text-xl font-bold italic tracking-normal">
+                    Classement pas encore disponible
+                  </EmptyTitle>
+                  <EmptyDescription className="text-sm text-white/70">
+                    Il sera affiché dès sa publication par la LFFS.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
               rankings.map((team) => (
                 <div
@@ -247,7 +256,7 @@ export default function ClassementClient({
               ))
             )}
           </div>
-        </BoxModule>
+        </Card>
         {/*
       <p className="text-4xl font-marjorie italic font-bold">
         évolution de notre position au classement par journée

@@ -148,17 +148,17 @@ function SponsorCard({
               const { label, Icon } = PLATFORM_META[platform];
 
               return (
-                <Link
-                  key={platform}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  aria-label={`${sponsor.name}, ${label}`}
-                  title={label}
-                  className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 outline-none transition-[scale,color,background-color,border-color] duration-150 ease-[var(--ease-out-strong)] hover:border-spanish-accent-2/50 hover:bg-spanish-accent-2/10 hover:text-spanish-accent-2 focus-visible:ring-2 focus-visible:ring-spanish-accent-2 focus-visible:ring-offset-2 focus-visible:ring-offset-spanish-bg-dark active:scale-95"
-                >
-                  <Icon className="size-4" />
-                </Link>
+                <Button key={platform} asChild variant="reseau" size="icon" className="size-10">
+                  <Link
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    aria-label={`${sponsor.name}, ${label}`}
+                    title={label}
+                  >
+                    <Icon className="size-4" />
+                  </Link>
+                </Button>
               );
             })}
           </div>

@@ -1,16 +1,18 @@
 "use client";
 
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -24,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { enregistrerJoueur } from "@/hub/actions/joueurs";
 import type { JoueurFiche } from "@/hub/joueurs/donnees";
@@ -114,21 +117,22 @@ function Photo({
 
   return (
     <div className="flex items-center gap-4">
-      <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary/40">
+      <Avatar className="size-20 border border-border bg-secondary/40">
         {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <AvatarImage
             src={photo.url}
             alt=""
-            className="size-full object-cover object-top"
+            className="object-cover object-top"
           />
         ) : (
-          <ImagePlus
-            className="size-6 text-muted-foreground"
-            aria-hidden="true"
-          />
+          <AvatarFallback className="bg-transparent">
+            <ImagePlus
+              className="size-6 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </AvatarFallback>
         )}
-      </span>
+      </Avatar>
       <div className="flex flex-col gap-2">
         <input
           ref={entree}
@@ -146,7 +150,7 @@ function Photo({
             onClick={() => entree.current?.click()}
           >
             {enCours ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
+              <Spinner aria-hidden="true" />
             ) : (
               <ImagePlus aria-hidden="true" />
             )}
@@ -390,9 +394,9 @@ function Fiche({
                       className="w-24"
                     />
                   </FormControl>
-                  <p className="text-xs text-muted-foreground">
+                  <FormDescription className="text-xs">
                     Celui du site et de la feuille de match.
-                  </p>
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -437,9 +441,9 @@ function Fiche({
                     </FormControl>
                     Dans l&apos;effectif actuel
                   </label>
-                  <p className="text-xs text-muted-foreground">
+                  <FormDescription className="text-xs">
                     Décoché, la fiche reste, mais sort du site et de la feuille.
-                  </p>
+                  </FormDescription>
                 </FormItem>
               )}
             />

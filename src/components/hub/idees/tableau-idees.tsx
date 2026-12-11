@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import FormulaireEvenement, { type EtatFormulaire } from "@/components/hub/calendrier/formulaire-evenement";
 import { useCleFiche } from "@/components/hub/fenetre";
-import { Etiquette } from "@/components/hub/mise-en-page";
+import { Etiquette, PastilleStatut } from "@/components/hub/mise-en-page";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { changerStatutIdee, planifierIdee, voterIdee } from "@/hub/actions/idees";
@@ -183,9 +184,10 @@ export default function TableauIdees({
 
   const enTete = (statut: StatutIdee, nombre: number) => (
     <span className="flex items-center gap-2">
-      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COULEURS_STATUT_IDEE[statut] }} aria-hidden="true" />
-      {LIBELLES_STATUT_IDEE[statut]}
-      <span className="rounded-full bg-secondary px-1.5 text-[11px] font-semibold text-secondary-foreground">{nombre}</span>
+      <PastilleStatut couleur={COULEURS_STATUT_IDEE[statut]} libelle={LIBELLES_STATUT_IDEE[statut]} />
+      <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[11px] font-semibold leading-4">
+        {nombre}
+      </Badge>
     </span>
   );
 
