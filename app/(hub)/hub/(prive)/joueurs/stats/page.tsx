@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { EnTetePage, Etiquette, Panneau, PastilleStatut, Vide } from "@/components/hub/mise-en-page";
 import { formaterDateCourte, formaterHeure } from "@/hub/dates";
 import { listerMatchsSaison, type MatchDate } from "@/hub/joueurs/donnees";
-import { COULEURS_ETAT_SAISIE, LIBELLES_ETAT_SAISIE, type EtatSaisie } from "@/hub/joueurs/schema";
+import { COULEURS_ETAT_SAISIE, LIBELLES_ETAT_SAISIE, libelleButsManquants, type EtatSaisie } from "@/hub/joueurs/schema";
 import { exigerModule } from "@/hub/session";
 
 export const metadata: Metadata = { title: "Stats" };
@@ -32,6 +32,11 @@ function ListeMatchs({ matchs }: { matchs: MatchDate[] }) {
                 {m.competition ? ` · ${m.competition}` : ""}
                 {m.nbLignes > 0 ? ` · ${m.nbLignes} joueur${m.nbLignes > 1 ? "s" : ""}` : ""}
               </span>
+              {m.butsManquants > 0 ? (
+                <span className="block truncate text-xs" style={{ color: COULEURS_ETAT_SAISIE.a_completer }}>
+                  {libelleButsManquants(m.butsManquants)}
+                </span>
+              ) : null}
             </span>
             {m.score ? <span className="shrink-0 text-sm font-semibold tabular-nums">{m.score}</span> : null}
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -42,10 +47,11 @@ function ListeMatchs({ matchs }: { matchs: MatchDate[] }) {
   );
 }
 
-const ORDRE: EtatSaisie[] = ["a_saisir", "saisie", "a_venir"];
+const ORDRE: EtatSaisie[] = ["a_saisir", "a_completer", "saisie", "a_venir"];
 
 const DESCRIPTIONS: Record<EtatSaisie, string> = {
   a_saisir: "Le score est là, la feuille pas encore.",
+  a_completer: "La feuille compte moins de buts que le score.",
   saisie: "Les feuilles remplies, à corriger au besoin.",
   a_venir: "Sans score pour le moment.",
 };

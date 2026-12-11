@@ -8,6 +8,8 @@ import {
   depuisTableauxMatch,
   ecartAvecLeScore,
   etatSaisie,
+  butsManquants,
+  libelleButsManquants,
   numerosEnDoublon,
   schemaFeuilleStats,
   trierJoueurs,
@@ -101,6 +103,18 @@ describe("score et etat", () => {
     expect(etatSaisie({ score: "2 - 2", nbLignes: 0 })).toBe("a_saisir");
     expect(etatSaisie({ score: "2 - 2", nbLignes: 5 })).toBe("saisie");
     expect(etatSaisie({ score: null, nbLignes: 5 })).toBe("saisie");
+  });
+
+  it("a completer quand la feuille compte moins de buts que le score", () => {
+    expect(butsManquants([ligne(2, { buts: 1 })], 2)).toBe(1);
+    expect(butsManquants([ligne(2, { buts: 2 })], 2)).toBe(0);
+    expect(butsManquants([ligne(2, { buts: 3 })], 2)).toBe(0);
+    expect(butsManquants([ligne(2, { buts: 1 })], null)).toBe(0);
+    expect(etatSaisie({ score: "2 - 3", nbLignes: 4, butsManquants: 1 })).toBe("a_completer");
+    expect(etatSaisie({ score: "2 - 3", nbLignes: 4, butsManquants: 0 })).toBe("saisie");
+    expect(etatSaisie({ score: "2 - 3", nbLignes: 0, butsManquants: 0 })).toBe("a_saisir");
+    expect(libelleButsManquants(1)).toBe("Manque 1 but");
+    expect(libelleButsManquants(2)).toBe("Manque 2 buts");
   });
 });
 

@@ -136,27 +136,44 @@ export function ecartAvecLeScore(lignes: readonly Pick<LigneStats, "buts">[], bu
   return `${trop} but${trop > 1 ? "s" : ""} de trop par rapport au score (${butsClub}).`;
 }
 
-export type EtatSaisie = "a_saisir" | "saisie" | "a_venir";
+/**
+ * Les buts du score qui n'ont pas encore d'auteur sur la feuille. Zero sans
+ * score, et zero quand la feuille en compte autant ou plus.
+ */
+export function butsManquants(lignes: readonly Pick<LigneStats, "buts">[], butsClub: number | null): number {
+  if (butsClub === null) return 0;
+  return Math.max(0, butsClub - butsSaisis(lignes));
+}
+
+/** « Manque 1 but », « Manque 2 buts ». */
+export function libelleButsManquants(manque: number): string {
+  return `Manque ${manque} but${manque > 1 ? "s" : ""}`;
+}
+
+export type EtatSaisie = "a_saisir" | "a_completer" | "saisie" | "a_venir";
 
 /**
- * Ou en est un match : a venir tant qu'il n'a pas de score, saisi des qu'il
- * porte une ligne de stats, a saisir sinon. Un match sans score mais deja
- * passe reste « a venir » : le score arrive par l'import, la feuille se
- * remplit apres.
+ * Ou en est un match : a venir tant qu'il n'a pas de score, a saisir quand le
+ * score est la sans aucune ligne, a completer quand la feuille est commencee
+ * mais compte moins de buts que le score, saisi sinon. Un match sans score
+ * mais deja passe reste « a venir » : le score arrive par l'import, la feuille
+ * se remplit apres.
  */
-export function etatSaisie(match: { score: string | null; nbLignes: number }): EtatSaisie {
-  if (match.nbLignes > 0) return "saisie";
+export function etatSaisie(match: { score: string | null; nbLignes: number; butsManquants?: number }): EtatSaisie {
+  if (match.nbLignes > 0) return (match.butsManquants ?? 0) > 0 ? "a_completer" : "saisie";
   return match.score === null ? "a_venir" : "a_saisir";
 }
 
 export const LIBELLES_ETAT_SAISIE: Record<EtatSaisie, string> = {
   a_saisir: "À saisir",
+  a_completer: "À compléter",
   saisie: "Saisie",
   a_venir: "À venir",
 };
 
 export const COULEURS_ETAT_SAISIE: Record<EtatSaisie, string> = {
   a_saisir: "#f2c14e",
+  a_completer: "#f0965a",
   saisie: "#7bd389",
   a_venir: "#9fb3c9",
 };
