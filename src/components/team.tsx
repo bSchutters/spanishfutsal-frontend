@@ -24,6 +24,8 @@ interface TeamProps {
   logo: string;
   teamName: string;
   isClub?: boolean;
+  /** L'equipe a declare forfait : un « FF » suit son nom. */
+  forfait?: boolean;
   className?: string;
 }
 
@@ -68,6 +70,7 @@ export default function Team({
   logo,
   teamName,
   isClub,
+  forfait,
   className,
   isNextMatch,
   isMatchPage,
@@ -107,6 +110,8 @@ export default function Team({
     >
       <p
         className={cn(
+          // Pas de `min-w-0` ici : le nom se replie entre deux mots, jamais au
+          // milieu d'un mot (« BONCELLE / S »).
           "uppercase lg:text-base xl:text-xl",
           // Blason devant sur telephone : le nom passe dessous, en plus petit.
           devant.base ? "text-xs" : "text-sm",
@@ -121,6 +126,17 @@ export default function Team({
         )}
       >
         {teamName}
+        {forfait ? (
+          <>
+            {" "}
+            <abbr
+              title="Forfait"
+              className="inline-block rounded bg-white/15 px-1 align-middle text-[0.65rem] font-bold leading-4 tracking-wide text-white no-underline"
+            >
+              FF
+            </abbr>
+          </>
+        ) : null}
       </p>
       <div className="relative">
         {/*
@@ -138,7 +154,8 @@ export default function Team({
           width={96}
           height={96}
           className={cn(
-            "w-auto",
+            // Un blason large garde ses proportions dans une largeur bornee.
+            "w-auto max-w-24 object-contain",
             isNextMatch ? "md:h-16 sm:h-12 h-10" : "h-16",
             isMatchPage ? "md:max-h-20" : "xl:h-20",
           )}

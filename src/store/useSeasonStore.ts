@@ -17,7 +17,7 @@ type State = {
   isArchivedSeason: () => boolean;
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_STRAPI_API_URL || "";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 /**
  * Requete en cours, partagee par tous les appelants. `SeasonSelector` est monte

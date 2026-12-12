@@ -20,9 +20,17 @@ export default function SchemaMarkup() {
       "contactType": "customer service",
       "url": `${SITE_URL}/contact`
     },
+    // Les comptes du club : c'est ce que les moteurs rattachent a sa fiche.
+    // La LFFS est la ligue, pas un compte du club : elle n'a rien a faire ici.
     "sameAs": [
-      "https://www.lffs.eu"
-    ]
+      "https://instagram.com/asturiana_ud",
+      "https://www.youtube.com/@UDAsturiana"
+    ],
+    "memberOf": {
+      "@type": "SportsOrganization",
+      "name": "Ligue Francophone de Football en Salle",
+      "url": "https://www.lffs.eu"
+    }
   };
 
   return (

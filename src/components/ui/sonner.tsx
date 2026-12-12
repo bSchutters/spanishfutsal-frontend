@@ -1,6 +1,5 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, ToasterProps } from "sonner";
 
 // L'habillage des notifications du site, pose une fois ici plutot qu'a chaque
@@ -17,11 +16,11 @@ const CLASSES_TOAST: NonNullable<ToasterProps["toastOptions"]>["classNames"] = {
 };
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
-
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      // Le site n'a qu'un theme, sombre. Il suivait celui du systeme, et un
+      // visiteur en mode clair recevait des notifications a moitie claires.
+      theme="dark"
       className="toaster group"
       style={
         {

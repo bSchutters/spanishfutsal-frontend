@@ -126,6 +126,54 @@
   }
 }
 
+/*
+ * Au doigt.
+ *
+ * touch-action : deux touchers rapides sur un lien ou un bouton zoomaient la
+ * page. « manipulation » garde le defilement et le pincement, et retire ce
+ * zoom-la, sur le site comme dans le Hub.
+ *
+ * user-select : un appui long sur « EN DIRECT » selectionnait son libelle.
+ */
+a,
+button,
+[role="button"],
+[role="tab"],
+[role="option"],
+[role="menuitem"],
+label,
+summary,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Un lien touche le montre tout de suite, avant que la page ne change. Le Hub
+   a sa propre regle dans hub.css. */
+@media (pointer: coarse) {
+  html:not(.hub) :is(a, button):active {
+    opacity: 0.7;
+  }
+}
+
+/*
+ * Le site s'etend sous l'encoche (viewport-fit=cover), pour que la barre et
+ * le pied de page aillent d'un bord a l'autre en paysage. Ce qui porte du
+ * contenu s'en ecarte avec cette classe : la marge habituelle, donnee par
+ * --bord, ou celle de l'encoche si elle est plus large.
+ */
+.bords-surs {
+  padding-left: max(var(--bord, 0px), env(safe-area-inset-left));
+  padding-right: max(var(--bord, 0px), env(safe-area-inset-right));
+}
+
 /* Courbes fortes : les easings CSS natifs manquent de nerf. */
 @theme inline {
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);

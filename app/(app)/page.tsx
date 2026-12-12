@@ -4,7 +4,7 @@ import JoinUs from "@/components/home/joinUs";
 import NextMatch from "@/components/home/next-match";
 import Players from "@/components/home/players";
 import ResultAndStanding from "@/components/home/resultAndStanding";
-import { getMatchs } from "@/lib/getMatchs";
+import { getMatchs, matchsPublics } from "@/lib/getMatchs";
 import { getPlayersForDisplay } from "@/lib/getPlayers";
 import { getRankings } from "@/lib/getRankings";
 import type { Metadata } from "next";
@@ -25,18 +25,25 @@ export const metadata: Metadata = {
  */
 export default async function Home() {
   const [matchs, rankings, players] = await Promise.all([
-    getMatchs(),
+    getMatchs().then(matchsPublics),
     getRankings(),
     getPlayersForDisplay(),
   ]);
+
+  // Les blocs qui dependent de l'heure partent de cet instant, puis prennent
+  // l'heure du visiteur une fois la page montee (voir useMaintenant).
+  // Composant serveur, rendu une seule fois par generation : l'instant lu ici
+  // est le meme dans le HTML et dans ce que le navigateur reprend.
+  // eslint-disable-next-line react-hooks/purity
+  const genereLe = Date.now();
 
   return (
     <div className="flex flex-col items-center">
       <Banner />
 
-      <NextMatch matchs={matchs} />
+      <NextMatch matchs={matchs} genereLe={genereLe} />
 
-      <ResultAndStanding matchs={matchs} rankings={rankings} />
+      <ResultAndStanding matchs={matchs} rankings={rankings} genereLe={genereLe} />
 
       <About />
 

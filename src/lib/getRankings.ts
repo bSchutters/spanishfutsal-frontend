@@ -73,8 +73,8 @@ async function fetchRankings(seasonId?: number | null): Promise<Ranking[]> {
   });
 }
 
-// Cle distincte de celle de la route publique : `unstable_cache` indexe sur la
-// cle, pas sur la fonction, et les deux ne renvoient pas la meme forme.
+// La saison demandee s'ajoute d'elle-meme a la cle : une entree par saison,
+// partagee par la page et par la route publique.
 export const getRankings = unstable_cache(fetchRankings, ["rankings-page", VERSION_CACHE_MEDIAS], {
   tags: ["rankings", "teams"],
 });

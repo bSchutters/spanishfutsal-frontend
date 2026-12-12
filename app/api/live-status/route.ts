@@ -4,7 +4,7 @@ import { fluxDEssai } from '@/lib/fluxDEssai'
 import { getMatchs } from '@/lib/getMatchs'
 import { getPayloadClient } from '@/lib/payload'
 import { annonceDepuisParametres, ecrireLAnnonce } from '@/lib/annonceDeRetard'
-import { attenteDuDirect, ETIQUETTES_GENRE, type AnnonceDeRetard } from '@/lib/attenteDuDirect'
+import { annoncePosee, attenteDuDirect, ETIQUETTES_GENRE, type AnnonceDeRetard } from '@/lib/attenteDuDirect'
 import { extraireSalle, getXbotgoLive } from '@/lib/getXbotgoLive'
 import { coupDEnvoi as kickoff, dansLaFenetre } from '@/lib/fenetreDuMatch'
 import { compterLesSpectateurs } from '@/lib/audience'
@@ -191,6 +191,40 @@ export async function GET() {
     }
 
     if (!current) {
+      // Hors fenetre, un match annonce incertain ou annule se dit quand meme,
+      // des que l'annonce est posee (voir annoncePosee).
+      const vise = reglages.annonce ? matchs.find((match) => match.id === reglages.annonce?.matchId) : undefined
+      const prevenu =
+        vise && vise.date && vise.time
+          ? annoncePosee({
+              annonce: reglages.annonce,
+              matchId: vise.id,
+              coupDEnvoi: kickoff(vise.date, vise.time),
+              maintenant: now,
+            })
+          : null
+
+      if (vise && prevenu) {
+        return NextResponse.json(
+          {
+            live: false,
+            attente: {
+              ...prevenu,
+              etiquette: ETIQUETTES_GENRE[prevenu.genre],
+              match: {
+                id: vise.id,
+                homeTeam: vise.homeTeam,
+                awayTeam: vise.awayTeam,
+                competition: vise.competitionName,
+                time: vise.time,
+              },
+            },
+            nextCheckIn: RAPPEL_APPROCHE,
+          },
+          { headers: CACHE_REPOS }
+        )
+      }
+
       return NextResponse.json({ live: false, nextCheckIn: rappel(coupsDEnvoi, now, false) }, { headers: CACHE_REPOS })
     }
 

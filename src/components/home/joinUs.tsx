@@ -10,9 +10,9 @@ export default function JoinUs() {
     <section className="lg:container w-11/12 lg:mt-40 lg:mb-20 mb-10 mt-10">
       <Card className="w-full flex p-10 relative">
         <div className="flex flex-col justify-between lg:gap-6 gap-4">
-          <p className="font-bold font-marjorie italic lg:text-2xl">
+          <h2 className="font-bold font-marjorie italic lg:text-2xl">
             Soutenir le club
-          </p>
+          </h2>
           <p className="2xl:max-w-4/5 xl:max-w-3/5 lg:max-w-4/6  lg:text-lg text-sm">
             Rejoignez la <span className={spanClasses}>famille</span> UD
             Asturiana Futsal en devenant{" "}
@@ -23,7 +23,7 @@ export default function JoinUs() {
             pour grandir ensemble sur et en dehors du terrain.
           </p>
           <Button asChild className="self-start">
-            <Link href="/contact">nous soutenir</Link>
+            <Link href="/contact?sujet=Sponsoring">nous soutenir</Link>
           </Button>
         </div>
         <div className="lg:absolute hidden lg:block lg:right-0 -right-8 bottom-0 ">

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useMaintenant } from "@/hooks/useMaintenant";
+import { DUREE_MATCH_MS, debutDuMatch, prochainMatch } from "@/lib/statutDuMatch";
 import { lectureDuDirect, useLiveStore } from "@/store/useLiveStore";
 import { cn } from "@/lib/utils";
 import { PointDirect } from "../live/point-direct";
@@ -9,7 +11,7 @@ import Team from "../team";
 import { Badge } from "../ui/badge";
 import { Card } from "../ui/card";
 
-import type { Match } from "@/lib/getMatchs";
+import type { MatchPublic as Match } from "@/lib/getMatchs";
 import Link from "next/link";
 
 /**
@@ -33,44 +35,42 @@ function formatCountdown(ms: number) {
   return `${deux(minutes)}M ${deux(seconds)}S`;
 }
 
-export default function NextMatch({ matchs }: { matchs: Match[] }) {
+export default function NextMatch({
+  matchs,
+  genereLe,
+}: {
+  matchs: Match[];
+  /** L'instant ou le serveur a genere la page, pour le premier rendu. */
+  genereLe: number;
+}) {
   const [timeLeft, setTimeLeft] = useState<string>("");
   const live = useLiveStore((s) => s.live);
   const ouvrir = useLiveStore((s) => s.ouvrir);
 
-  const nextMatch = useMemo(() => {
-    return matchs
-      .filter((match) => match.date && match.time)
-      .map((match) => ({
-        ...match,
-        fullDate: new Date(`${match.date}T${match.time.padEnd(5, ":00")}`),
-      }))
-      .filter((match) => !isNaN(match.fullDate.getTime()))
-      .sort((a, b) => a.fullDate.getTime() - b.fullDate.getTime())
-      .find((match) => {
-        const matchTime = match.fullDate;
-        const oneHourAfter = new Date(matchTime.getTime() + 70 * 60 * 1000);
-        return new Date() < oneHourAfter;
-      });
-  }, [matchs]);
+  // La page est generee a l'avance : sans cette horloge, la carte montrait
+  // encore le match d'hier jusqu'a la generation suivante.
+  const maintenant = useMaintenant(genereLe);
 
-  const matchDate = useMemo(() => {
-    return nextMatch ? nextMatch.fullDate : null;
-  }, [nextMatch]);
+  const nextMatch = useMemo(
+    () => prochainMatch(matchs, maintenant),
+    [matchs, maintenant],
+  );
+
+  // En millisecondes, lu en heure belge quel que soit le fuseau du visiteur.
+  const debut = nextMatch ? debutDuMatch(nextMatch) : null;
 
   const [status, setStatus] = useState<"before" | "live" | "after">("before");
 
   useEffect(() => {
-    if (!matchDate) return;
+    if (debut === null) return;
 
     const updateStatus = () => {
-      const now = new Date();
-      const oneHourAfter = new Date(matchDate.getTime() + 70 * 60 * 1000);
+      const now = Date.now();
 
-      if (now < matchDate) {
+      if (now < debut) {
         setStatus("before");
-        setTimeLeft(formatCountdown(matchDate.getTime() - now.getTime()));
-      } else if (now >= matchDate && now < oneHourAfter) {
+        setTimeLeft(formatCountdown(debut - now));
+      } else if (now < debut + DUREE_MATCH_MS) {
         setStatus("live");
         setTimeLeft(""); // pas de countdown pendant le live
       } else {
@@ -82,7 +82,7 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
     updateStatus();
     const interval = setInterval(updateStatus, 1000);
     return () => clearInterval(interval);
-  }, [matchDate]);
+  }, [debut]);
 
   if (!nextMatch || status === "after") return null;
 
@@ -93,7 +93,7 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
     awayTeam,
     awayTeamLogo,
     awayIsClub,
-    liveLink,
+    hasLiveLink,
   } = nextMatch;
 
   // La chaine ouvre souvent une demi-heure avant le coup d'envoi. La route fait
@@ -101,7 +101,7 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
   // que la rencontre n'a pas commence.
   const enDirect =
     live?.match?.id === nextMatch.id ||
-    (status === "live" && Boolean(liveLink));
+    (status === "live" && hasLiveLink);
 
   // Deux conditions, et pas une de moins : la route voit une diffusion pour
   // cette rencontre precise, et cette diffusion est sur YouTube donc lisible
@@ -198,7 +198,9 @@ export default function NextMatch({ matchs }: { matchs: Match[] }) {
   return (
     <Card
       className={cn(
-        "relative lg:-mt-24 -mt-16 z-20 p-6  2xl:w-1/3 xl:w-2/5 lg:w-3/5 sm:w-2/3 w-5/6 flex flex-col md:flex-row gap-4 items-center justify-center hover:bg-spanish-bg-dark-minus cursor-pointer transition-colors duration-300",
+        // Sur grand ecran la carte part de sa largeur habituelle et s'elargit
+        // avec un nom d'adversaire long, au lieu de le laisser sortir du cadre.
+        "relative lg:-mt-24 -mt-16 z-20 p-6 2xl:min-w-[33.333%] xl:w-auto xl:min-w-[40%] xl:max-w-[90%] lg:w-3/5 sm:w-2/3 w-5/6 flex flex-col md:flex-row gap-4 items-center justify-center hover:bg-spanish-bg-dark-minus cursor-pointer transition-colors duration-300",
         enDirect
           ? "border-red-600"
           : status === "live"

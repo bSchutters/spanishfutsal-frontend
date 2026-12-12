@@ -11,10 +11,16 @@ import {
 } from "../ui/carousel";
 
 export default function Players({ players }: { players: PlayerType[] }) {
+  // Aucun joueur actif : pas de titre suivi d'un carrousel vide.
+  const aDesJoueurs = players.some(
+    (player) => player.actif === true && (player.poste === "Joueur" || player.poste === "Gardien"),
+  );
+  if (!aDesJoueurs) return null;
+
   return (
     <section className="mt-20 flex flex-col gap-8 lg:container w-11/12">
       <div className="w-full flex items-center justify-between">
-        <p className="text-2xl font-marjorie italic font-bold">Nos joueurs</p>
+        <h2 className="text-2xl font-marjorie italic font-bold">Nos joueurs</h2>
         <Button asChild>
           <Link href="/equipe">voir tous nos joueurs</Link>
         </Button>

@@ -1,22 +1,14 @@
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import Image from "@/components/image-avec-repli";
-import { Metadata } from "next";
 
-import { OG_IMAGE, SITE_URL } from "@/lib/site";
-export const metadata: Metadata = {
+import { metadataDePage } from "@/lib/metadataDePage";
+export const metadata = metadataDePage({
   title: "À Propos | UD Asturiana - Notre Histoire",
-  description: "Découvrez l'histoire d'UD Asturiana, née de la fusion entre Spanish Futsal et Sporting Roja. Une famille unie par la passion du futsal à Bruxelles.",
-  openGraph: {
-    title: "À Propos | UD Asturiana - Notre Histoire",
-    description: "Découvrez l'histoire d'UD Asturiana, née de la fusion entre Spanish Futsal et Sporting Roja. Une famille unie par la passion du futsal à Bruxelles.",
-    url: `${SITE_URL}/a-propos`,
-    images: [OG_IMAGE],
-  },
-  alternates: {
-    canonical: `${SITE_URL}/a-propos`,
-  },
-};
+  description:
+    "Découvrez l'histoire d'UD Asturiana, née de la fusion entre Spanish Futsal et Sporting Roja. Une famille unie par la passion du futsal à Bruxelles.",
+  path: "/a-propos",
+});
 
 export default function Apropos() {
   const valeurs = [

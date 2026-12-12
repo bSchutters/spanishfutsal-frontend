@@ -6,7 +6,7 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import LiveBanner from "../live/live-banner";
 
@@ -15,10 +15,42 @@ const Nav = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const { isMobile } = useBreakpoint();
+  const boutonMenu = useRef<HTMLButtonElement>(null);
+
+  // Echap referme le menu mobile et rend le focus au bouton qui l'a ouvert,
+  // comme le fait une fenetre : sans cela, le clavier restait dans un panneau
+  // plein ecran sans autre sortie que de retrouver le bouton.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const surTouche = (evenement: KeyboardEvent) => {
+      if (evenement.key !== "Escape") return;
+      setIsMobileMenuOpen(false);
+      boutonMenu.current?.focus();
+    };
+
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [isMobileMenuOpen]);
+
+  // Menu ouvert, la page ne defile plus derriere lui.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const racine = document.documentElement;
+    const avant = racine.style.overflow;
+    racine.style.overflow = "hidden";
+    return () => {
+      racine.style.overflow = avant;
+    };
+  }, [isMobileMenuOpen]);
 
   useEffect(() => {
     // Sur mobile, le menu reste toujours visible
     if (isMobile) return;
+    // Au doigt aussi, quelle que soit la largeur : un telephone en paysage
+    // depasse 768 px et perdait sa barre en descendant, sans souris pour la
+    // faire revenir d'un petit geste.
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
     // Sur desktop, le menu disparaît au scroll vers le bas
     let lastScrollY = window.scrollY;
@@ -59,7 +91,7 @@ const Nav = () => {
         isVisible ? "translate-y-0" : "-translate-y-[150%]"
       )}
     >
-      <div className="flex items-center justify-between py-4 px-8">
+      <div className="bords-surs flex items-center justify-between py-4 [--bord:2rem]">
         {/* Logo + Nom */}
         <Link href="/" className="flex items-center gap-3 relative">
           <div className="md:h-20 md:w-20 w-16 h-16 absolute md:-bottom-10 -bottom-6 z-20  outline-spanish-bg-dark md:outline-4 outline-2 rounded-full">
@@ -79,13 +111,15 @@ const Nav = () => {
         {/* Navigation Mobile : un simple conteneur, le landmark `nav` est porte
             par le panneau deroulant. Deux landmarks de navigation portant le
             meme nom sont signales comme une violation. */}
-        <div className="flex md:hidden">
+        <div className="flex lg:hidden">
           <Button
+            ref={boutonMenu}
             variant="ghostSpanish"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             size="icon"
             aria-label={isMobileMenuOpen ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={isMobileMenuOpen}
+            aria-controls="menu-mobile"
           >
             {isMobileMenuOpen ? (
               <X strokeWidth={3} />
@@ -98,6 +132,7 @@ const Nav = () => {
             // Libelle distinct de celui du menu bureau : deux landmarks de
             // navigation portant le meme nom sont signales comme une violation,
             // meme lorsqu'un seul est expose a la fois.
+            id="menu-mobile"
             aria-label="Menu mobile"
             // `inert` plutot que `aria-hidden` : il retire aussi les liens de
             // l'ordre de tabulation, la ou `aria-hidden` les y laisserait.
@@ -108,8 +143,11 @@ const Nav = () => {
             // coup. `height` fait le deroule de la barre vers le plein ecran.
             className={cn(
               "absolute top-16 right-0 bg-spanish-bg-dark w-full flex flex-col items-start p-8 transition-[opacity,translate,height] duration-700",
+              // Ouvert, le panneau prend l'ecran moins la barre et defile
+              // lui-meme : en paysage, Sponsors et Contact restaient hors
+              // d'atteinte sous le bord de l'ecran.
               isMobileMenuOpen
-                ? "opacity-100 translate-y-0 h-dvh pointer-events-auto"
+                ? "opacity-100 translate-y-0 h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain pointer-events-auto"
                 : "opacity-0 -translate-y-4 h-full pointer-events-none"
             )}
           >
@@ -117,6 +155,8 @@ const Nav = () => {
               <Link
                 key={link.href}
                 href={link.href}
+                // La page en cours est dite, pas seulement coloree.
+                aria-current={pathname === link.href ? "page" : undefined}
                 className={cn(
                   "hover:text-spanish-accent-2 transition-colors flex items-center justify-between w-full border-b border-spanish-bg py-4 last:border-b-0",
                   pathname === link.href ? "text-spanish-accent-2" : ""
@@ -133,12 +173,13 @@ const Nav = () => {
         {/* Navigation Desktop*/}
         <nav
           aria-label="Menu principal"
-          className="items-center gap-8 text-white lg:text-sm text-xs md:flex hidden"
+          className="hidden items-center gap-8 text-sm text-white lg:flex"
         >
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
               className={cn(
                 "hover:text-spanish-accent-2 transition-colors",
                 pathname === link.href ? "text-spanish-accent-2" : ""

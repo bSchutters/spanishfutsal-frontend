@@ -19,11 +19,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { send } from "@/lib/email";
-import { formSchema, SUJETS, type FormValues } from "@/lib/schemas";
+import { formSchema, LONGUEUR_MESSAGE, SUJETS, type FormValues } from "@/lib/schemas";
 // Le schema vient de `zod/mini`, sans methode `parse` : le resolver zod de
 // react-hook-form ne sait pas s'en servir, celui de Standard Schema si.
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -43,7 +43,16 @@ export default function ContactForm() {
       message: "",
     },
   });
-  const router = useRouter();
+  const [envoye, setEnvoye] = useState(false);
+
+  // Un lien peut annoncer le sujet : /contact?sujet=Sponsoring depuis la page
+  // des sponsors. Lu dans l'adresse apres le montage plutot que par
+  // `useSearchParams`, qui obligerait la page a quitter le rendu statique.
+  useEffect(() => {
+    const sujet = new URLSearchParams(window.location.search).get("sujet");
+    const connu = SUJETS.find((s) => s === sujet);
+    if (connu) form.setValue("topic", connu);
+  }, [form]);
 
   /**
    * Le succes ne s'annonce qu'une fois le message parti. En cas d'echec, la
@@ -61,18 +70,26 @@ export default function ContactForm() {
     }
 
     form.reset();
-    toast.success(
-      <div className="flex flex-col">
-        <p className="description">
-          Nous avons bien reçu votre message et nous vous répondrons dans les
-          plus brefs délais.
+    // La confirmation prend la place du formulaire. Le visiteur etait renvoye
+    // a l'accueil avec une notification de trois secondes : il perdait la
+    // page, et la preuve que son message etait parti.
+    setEnvoye(true);
+  }
+
+  if (envoye) {
+    return (
+      <div
+        role="status"
+        className="flex w-full flex-col items-center gap-6 text-center"
+      >
+        <p className="text-lg">
+          Votre message est bien parti. Nous vous répondons dès que possible.
         </p>
-      </div>,
-      {
-        duration: 3000,
-      }
+        <Button type="button" onClick={() => setEnvoye(false)}>
+          Envoyer un autre message
+        </Button>
+      </div>
     );
-    router.push("/");
   }
 
   return (
@@ -87,7 +104,16 @@ export default function ContactForm() {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Sujet</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
+              {/* Une valeur vide est ignoree : quand le sujet est pose par le
+                  code (lien « Devenir sponsor »), la liste repond par un
+                  changement vers le vide, qui effacait aussitot ce sujet. Le
+                  visiteur, lui, ne peut pas choisir « rien ». */}
+              <Select
+                onValueChange={(valeur) => {
+                  if (valeur) field.onChange(valeur);
+                }}
+                value={field.value}
+              >
                 <FormControl>
                   <SelectTrigger aria-label="Sujet" className="w-full">
                     <SelectValue placeholder="Choisissez votre sujet" />
@@ -173,9 +199,15 @@ export default function ContactForm() {
                 <Textarea
                   placeholder="Dites nous ce que vous avez en tête..."
                   {...field}
+                  maxLength={LONGUEUR_MESSAGE}
+                  aria-describedby="message-compteur"
                   className="min-h-32"
                 />
               </FormControl>
+              {/* La limite se voit en ecrivant, pas au moment de l'envoi. */}
+              <p id="message-compteur" className="text-end text-xs tabular-nums text-white/70">
+                {field.value.length} / {LONGUEUR_MESSAGE}
+              </p>
               <FormMessage />
             </FormItem>
           )}

@@ -141,7 +141,9 @@ function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       ref={carouselRef}
-      className="overflow-hidden"
+      // Un glissement de travers ne fait plus trembler la page : le carrousel
+      // garde son axe, la page garde l'autre.
+      className={cn("overflow-hidden", orientation === "horizontal" ? "touch-pan-y" : "touch-pan-x")}
       data-slot="carousel-content"
     >
       <div

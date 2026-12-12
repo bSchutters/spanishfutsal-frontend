@@ -1,5 +1,6 @@
 import ClassementClient from "@/components/classement/classement-client";
 import { getRankings } from "@/lib/getRankings";
+import { getSeasons } from "@/lib/getSeasons";
 import { classementMetadata } from "./metadata";
 
 // Export natif de Next, desormais possible : `MetadataHead` etait un
@@ -12,7 +13,7 @@ export const metadata = classementMetadata;
  * depart plutot que de les redemander apres l'hydratation.
  */
 export default async function Classement() {
-  const rankings = await getRankings();
+  const [rankings, saisons] = await Promise.all([getRankings(), getSeasons()]);
 
-  return <ClassementClient initialRankings={rankings} />;
+  return <ClassementClient initialRankings={rankings} saisons={saisons} />;
 }

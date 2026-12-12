@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { lectureDuDirect, useLiveStore } from "@/store/useLiveStore";
 import { extractVideoId } from "@/lib/youtubeVideoId";
-import { getVenueById } from "@/lib/getVenueById";
+import { useMaintenant } from "@/hooks/useMaintenant";
+import { debutDuMatch, DUREE_MATCH_MS, statutDuMatch } from "@/lib/statutDuMatch";
 import { cn } from "@/lib/utils";
-import type { Match } from "@/lib/getMatchs";
+import type { MatchPublic as Match } from "@/lib/getMatchs";
 import { useMatchsStore } from "@/store/useMatchsStore";
 import { useSeasonStore } from "@/store/useSeasonStore";
 import SeasonSelector from "@/components/season-selector";
+import type { SaisonPublique } from "@/lib/getSeasons";
 import {
   ExternalLink,
   Handshake,
@@ -27,8 +29,13 @@ import { toast } from "sonner";
 
 export default function MatchsClient({
   initialMatchs,
+  saisons,
+  genereLe,
 }: {
   initialMatchs: Match[];
+  saisons: SaisonPublique[];
+  /** L'instant ou le serveur a genere la page, pour le premier rendu. */
+  genereLe: number;
 }) {
   const live = useLiveStore((s) => s.live);
   const ouvrir = useLiveStore((s) => s.ouvrir);
@@ -57,31 +64,27 @@ export default function MatchsClient({
     [fetchMatchs],
   );
 
-  const now = new Date();
+  // La page est generee a l'avance : les statuts partent de l'instant de
+  // generation, puis suivent l'heure reelle une fois la page montee.
+  const now = useMaintenant(genereLe);
 
-  // Filtrer les matchs valides (ceux qui ont une date ET time valide)
+  // Filtrer les matchs valides (ceux qui ont une date ET time valide). Le
+  // coup d'envoi est lu en heure belge, quel que soit le fuseau du visiteur.
   const validMatchs = matchs
-    .filter((match) => match.date && match.time)
-    .map((match) => ({
-      ...match,
-      matchDate: new Date(`${match.date}T${match.time.padEnd(5, ":00")}`),
-    }))
-    .filter((match) => !isNaN(match.matchDate.getTime()));
+    .map((match) => ({ ...match, debut: debutDuMatch(match) }))
+    .filter((match) => !Number.isNaN(match.debut))
+    // Par coup d'envoi, et non par date seule : deux matchs du meme jour (un
+    // tournoi) sortaient dans l'ordre de leur saisie.
+    .sort((a, b) => a.debut - b.debut);
 
   // Trouver l'index du prochain match futur
-  const closestIndex = validMatchs.findIndex((match) => match.matchDate >= now);
+  const closestIndex = validMatchs.findIndex((match) => match.debut >= now);
 
-  // Fallback : dernier match joué (matchDate < now)
-  let fallbackIndex = closestIndex;
-  if (closestIndex === -1) {
-    const lastPlayedIndex = validMatchs
-      .map((match, index) => ({ index, matchDate: match.matchDate }))
-      .filter((item) => item.matchDate < now)
-      .map((item) => item.index)
-      .pop(); // le dernier index < now
-
-    fallbackIndex = lastPlayedIndex !== undefined ? lastPlayedIndex : -1;
-  }
+  // Fallback : dernier match joué
+  const fallbackIndex =
+    closestIndex !== -1
+      ? closestIndex
+      : validMatchs.findLastIndex((match) => match.debut < now);
 
   // Créer un tableau de refs
   const matchRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -104,14 +107,15 @@ export default function MatchsClient({
 
   if (isLoading) {
     return (
-      <div className="my-30 container mx-auto flex flex-col gap-8 lg:px-0 px-6">
-        <div className="w-full flex justify-between items-center">
+      <div className="my-30 container mx-auto flex flex-col gap-8 px-6">
+        <div className="w-full flex flex-wrap justify-between items-center gap-3">
           <h1 className="text-4xl font-marjorie italic font-bold">
             Nos matchs
           </h1>
           <SeasonSelector
             onSeasonChange={handleSeasonChange}
             prefetch="matches"
+            saisons={saisons}
           />
         </div>
         <div className="flex flex-col gap-4">
@@ -148,40 +152,35 @@ export default function MatchsClient({
 
   return (
     <>
-      <div className="my-30 container mx-auto flex flex-col gap-8 lg:px-0 px-6">
-        <div className="w-full flex justify-between items-center">
+      <div className="my-30 container mx-auto flex flex-col gap-8 px-6">
+        <div className="w-full flex flex-wrap justify-between items-center gap-3">
           <h1 className="text-4xl font-marjorie italic font-bold">
             Nos matchs
           </h1>
           <SeasonSelector
             onSeasonChange={handleSeasonChange}
             prefetch="matches"
+            saisons={saisons}
           />
         </div>
         {validMatchs.map((match, index) => {
           const isLffsCompetition = !["AMICAL", "TOURNOIS"].includes(
             match.serieReference,
           );
-          const today = new Date();
-          const matchDateTime = new Date(`${match.date}T${match.time}`);
-          const oneHourAfter = new Date(
-            matchDateTime.getTime() + 70 * 60 * 1000,
-          );
-
-          let status = "";
-          if (today < matchDateTime) {
-            status = "after";
-          } else if (today >= matchDateTime && today < oneHourAfter) {
-            status = "live";
-          } else {
-            status = "finished";
-          }
+          // Les noms d'origine sont gardes : "after" veut dire a venir.
+          const statut = statutDuMatch(match, now);
+          const status =
+            statut === "a-venir"
+              ? "after"
+              : statut === "en-cours"
+                ? "live"
+                : "finished";
 
           // La route fait foi sur ce qui diffuse, y compris avant le coup
           // d'envoi : la chaine ouvre souvent une demi-heure plus tot.
           const enDirect =
             live?.match?.id === match.id ||
-            (status === "live" && Boolean(match.liveLink));
+            (status === "live" && match.hasLiveLink);
 
           // Deux conditions, et pas une de moins : la route voit une diffusion
           // pour cette rencontre precise, et elle est sur YouTube donc lisible
@@ -197,11 +196,16 @@ export default function MatchsClient({
             ? extractVideoId(match.replayLink)
             : null;
 
+          const adresse = match.venueAddress;
+          const adresseComplete = adresse
+            ? [adresse.street, adresse.city].filter(Boolean).join(", ")
+            : "";
+
           const affiche = `${match.homeTeam} - ${match.awayTeam}`;
           const contexte = `${match.competitionName} · ${match.time}`;
 
-          const isWaitingScore =
-            match.homeScore === null && match.awayScore === null;
+          const scoreComplet =
+            match.homeScore !== null && match.awayScore !== null;
 
           // Une rencontre est-elle en cours, d'apres l'horloge ou d'apres la
           // route ? La seconde fait foi et voit la diffusion avant le coup
@@ -209,11 +213,9 @@ export default function MatchsClient({
           // rouge du direct.
           const hasLiveMatch =
             Boolean(live) ||
-            validMatchs.some((m) => {
-              const matchStart = m.matchDate;
-              const matchEnd = new Date(matchStart.getTime() + 70 * 60 * 1000); // Durée estimée d'un match
-              return now >= matchStart && now < matchEnd;
-            });
+            validMatchs.some(
+              (m) => now >= m.debut && now < m.debut + DUREE_MATCH_MS,
+            );
 
           return (
             <div
@@ -238,7 +240,8 @@ export default function MatchsClient({
                 {isLffsCompetition && (
                   <Image
                     src="/assets/images/lffs.png"
-                    alt="Team Logo"
+                    // « LFFS » est ecrit juste a cote.
+                    alt=""
                     width={0}
                     height={0}
                     // Largeur reelle de l'emplacement (logo dans une rencontre), et non celle de la fenetre.
@@ -263,7 +266,8 @@ export default function MatchsClient({
                   </p>
                   {match.date && (
                     <p className="capitalize">
-                      {new Date(match.date).toLocaleDateString("fr-FR", {
+                      {new Date(match.debut).toLocaleDateString("fr-FR", {
+                        timeZone: "Europe/Brussels",
                         day: "2-digit",
                         month: "short",
                         year: "numeric",
@@ -273,23 +277,34 @@ export default function MatchsClient({
                   )}
                 </div>
               </div>
-              <div className="grid gap-2 sm:gap-0 xl:grid-cols-[1fr_100px_1fr] grid-cols-[1fr_50px_1fr]">
+              <div className="grid gap-2 sm:gap-0 grid-cols-[1fr_auto_1fr]">
                 <Team
                   logo={match.homeTeamLogo}
                   teamName={match.homeTeam}
                   isClub={match.homeIsClub}
+                  forfait={match.forfait && !match.homeIsClub}
                   isMatchPage
                   logoFirst={{ base: true, md: false }}
                 />
-                <p className="text-2xl font-marjorie font-bold italic items-center justify-center flex ">
-                  {status === "finished" && !isWaitingScore
-                    ? match.homeScore + " - " + match.awayScore
-                    : "vs"}
-                </p>
+                {/* La colonne suit le score : a 50 px, « 14 - 12 » passait sur
+                    deux lignes. Un seul score saisi n'est pas un resultat. */}
+                {status === "finished" && !scoreComplet ? (
+                  <p className="flex min-w-[50px] items-center justify-center px-1 text-center text-xs font-bold uppercase leading-tight text-white/70 xl:min-w-[100px]">
+                    Score
+                    <br />à venir
+                  </p>
+                ) : (
+                  <p className="flex min-w-[50px] items-center justify-center whitespace-nowrap px-1 font-marjorie text-2xl font-bold italic tabular-nums xl:min-w-[100px]">
+                    {status === "finished"
+                      ? match.homeScore + " - " + match.awayScore
+                      : "vs"}
+                  </p>
+                )}
                 <Team
                   logo={match.awayTeamLogo}
                   teamName={match.awayTeam}
                   isClub={match.awayIsClub}
+                  forfait={match.forfait && !match.awayIsClub}
                   isMatchPage
                   logoFirst
                 />
@@ -362,20 +377,30 @@ export default function MatchsClient({
                       </Badge>
                     )
                   )}
-                  {match.venueId && status !== "finished" && (
+                  {/* Pas d'adresse connue, pas de bouton : il ouvrait une
+                      notification vide. */}
+                  {adresse && status !== "finished" && (
                     <Button
                       className="font-nugros uppercase"
                       onClick={() => {
                         toast(
                           <div className="flex flex-col">
-                            <p className="font-bold">
-                              {getVenueById(Number(match.venueId))?.street}{" "}
-                              {getVenueById(Number(match.venueId))?.street2}
-                            </p>
-                            <p>
-                              {getVenueById(Number(match.venueId))?.city}{" "}
-                              {getVenueById(Number(match.venueId))?.zip}
-                            </p>
+                            {match.venueName && (
+                              <p className="text-xs uppercase opacity-70">
+                                {match.venueName}
+                              </p>
+                            )}
+                            <p className="font-bold">{adresse.street}</p>
+                            <p>{adresse.city}</p>
+                            {/* Rien n'est demande a Google avant ce clic. */}
+                            <a
+                              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adresseComplete)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-1 underline underline-offset-2"
+                            >
+                              Itinéraire
+                            </a>
                           </div>,
                           {
                             icon: <MapPinned />,
@@ -383,20 +408,7 @@ export default function MatchsClient({
                             action: {
                               label: "Copier l'adresse",
                               onClick: () => {
-                                const venue = getVenueById(
-                                  Number(match.venueId),
-                                );
-                                if (venue) {
-                                  navigator.clipboard.writeText(
-                                    (venue.street || "") +
-                                      " " +
-                                      (venue.street2 || "") +
-                                      ", " +
-                                      (venue.zip || "") +
-                                      " " +
-                                      (venue.city || ""),
-                                  );
-                                }
+                                navigator.clipboard.writeText(adresseComplete);
                               },
                             },
                           },
