@@ -190,8 +190,11 @@ export function construireIcs({
   });
 
   for (const ev of evenements) {
-    const debut = new Date(ev.debut);
-    const fin = ev.fin ? new Date(ev.fin) : null;
+    // Des dates dans le fuseau du club, pas celui de la machine : le generateur
+    // ecrit l'heure locale de la date qu'on lui donne sous l'etiquette TZID. Sur
+    // un serveur en UTC, une date ordinaire sortait donc une ou deux heures trop tot.
+    const debut = enLocal(ev.debut);
+    const fin = ev.fin ? enLocal(ev.fin) : null;
     const lieu = [ev.lieuNom, ev.lieuAdresse].filter((v) => v && v.trim()).join(", ");
     calendrier.createEvent({
       id: uidDe(ev.id, flux.slug),
