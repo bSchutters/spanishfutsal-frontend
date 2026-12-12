@@ -1,6 +1,6 @@
 import { Forbidden, type CollectionConfig } from 'payload'
 
-import { editionModule, editionModuleParFlux, fluxInterdits, idsFluxAutorises, lectureModuleParFlux } from '@/hub/droits'
+import { editionModule, editionModuleParFlux, estAdmin, fluxInterdits, idsFluxAutorises, lectureModuleParFlux } from '@/hub/droits'
 import { adminHub, dateEtHeure } from './partage'
 
 export const STATUTS_POST = [
@@ -45,6 +45,11 @@ export const JOURS_SEMAINE = [
  * Une personne ne voit que les evenements rattaches a l'un de ses flux :
  * les autres n'existent pas pour elle, ni ici, ni dans l'API.
  */
+/** Ce que la LFFS decide pour un match synchronise. */
+const CHAMPS_LFFS = ['title', 'type', 'starts_at', 'ends_at', 'location_name', 'location_address', 'source'] as const
+/** Les cles de la synchronisation, jamais saisies a la main. */
+const CLES_LFFS = ['lffs_id', 'lffs_match'] as const
+
 export const Events: CollectionConfig = {
   slug: 'events',
   labels: { singular: 'Evenement', plural: 'Evenements' },
@@ -61,7 +66,29 @@ export const Events: CollectionConfig = {
     delete: editionModuleParFlux('calendar'),
   },
   hooks: {
+    beforeDelete: [
+      // Un match venu de la LFFS ne se supprime pas a la main : le Hub le
+      // refusait deja, l'API de Payload non.
+      async ({ req, id }) => {
+        if (!req.user || estAdmin(req.user)) return
+        const doc = await req.payload.findByID({ collection: 'events', id, depth: 0, req, disableErrors: true }).catch(() => null)
+        if (doc?.source === 'lffs') throw new Forbidden()
+      },
+    ],
     beforeChange: [
+      // Les champs que la synchronisation LFFS ecrit ne se saisissent pas :
+      // ceux d'un match synchronise restent tels quels, et personne ne se
+      // declare lui-meme match LFFS. Le job, sans utilisateur, passe.
+      ({ data, req, originalDoc }) => {
+        if (!req.user || estAdmin(req.user)) return data
+        const synchronise = originalDoc?.source === 'lffs'
+        const figes = synchronise ? [...CHAMPS_LFFS, ...CLES_LFFS] : CLES_LFFS
+        for (const champ of figes) {
+          if (champ in data) data[champ] = originalDoc?.[champ] ?? (champ === 'source' ? data.source : null)
+        }
+        if (!synchronise && data.source === 'lffs') data.source = 'manual'
+        return data
+      },
       ({ data, req, operation, originalDoc }) => {
         if (operation === 'create' && req.user && !data.created_by) {
           data.created_by = req.user.id

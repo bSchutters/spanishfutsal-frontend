@@ -6,7 +6,6 @@ import {
   createLocalReq,
   generateExpiredPayloadCookie,
   generatePayloadCookie,
-  LockedAuth,
   logoutOperation,
   type TypedUser,
 } from "payload";
@@ -54,7 +53,7 @@ export async function seConnecter(_etat: EtatConnexion | undefined, formData: Fo
   }
   const echec = async (): Promise<EtatConnexion> => {
     await verifierLimite(payload, cleLimite, LIMITE_CONNEXION);
-    return { erreur: "Adresse e-mail ou mot de passe incorrect.", email };
+    return { erreur: "Adresse e-mail ou mot de passe incorrect. Après trop d'échecs, le compte se verrouille dix minutes.", email };
   };
 
   let token: string | undefined;
@@ -65,10 +64,9 @@ export async function seConnecter(_etat: EtatConnexion | undefined, formData: Fo
       return { erreur: "Ce compte n'a pas accès au Hub. Demandez à un administrateur de l'ouvrir.", email };
     }
     token = resultat.token;
-  } catch (erreur) {
-    if (erreur instanceof LockedAuth) {
-      return { erreur: "Compte verrouillé après trop d'échecs. Réessayez dans dix minutes.", email };
-    }
+  } catch {
+    // Un compte verrouille repond comme un mauvais mot de passe : la page
+    // ne dit pas a un inconnu quelles adresses existent.
     return echec();
   }
 
