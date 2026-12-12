@@ -94,7 +94,7 @@ export default function FormulaireIdee({
   };
 
   return (
-    <Fenetre open={etat !== null} onOpenChange={(ouvert) => !ouvert && onFermer()}>
+    <Fenetre open={etat !== null} saisie={form.formState.isDirty} onOpenChange={(ouvert) => !ouvert && onFermer()}>
       <FenetreContenu>
         <FenetreEntete>
           <FenetreTitre>{etat?.mode === "modifier" ? "Modifier l'idée" : "Nouvelle idée"}</FenetreTitre>
@@ -192,7 +192,7 @@ export default function FormulaireIdee({
               />
             </div>
 
-            <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-3">
               <Button type="button" variant="hubSecondary" onClick={onFermer} disabled={enCours}>
                 Annuler
               </Button>

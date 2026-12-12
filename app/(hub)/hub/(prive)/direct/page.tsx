@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { EnTetePage, Panneau, Vide } from "@/components/hub/mise-en-page";
+import { EnTetePage, LIGNE_LIEN, Panneau, Vide } from "@/components/hub/mise-en-page";
 import { formaterDateCourte, formaterHeure } from "@/hub/dates";
 import { listerLesDiffusions, type Diffusion } from "@/hub/direct/donnees";
 import { exigerModule } from "@/hub/session";
@@ -21,9 +21,9 @@ function Ligne({ diffusion }: { diffusion: Diffusion }) {
     <li>
       <Link
         href={`/hub/direct/${diffusion.id}`}
-        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none"
+        className={LIGNE_LIEN}
       >
-        <span className="w-24 shrink-0 text-xs text-muted-foreground">
+        <span className="w-24 shrink-0 text-xs text-muted-foreground max-sm:hidden">
           {diffusion.debut ? (
             <>
               <span className="block">
@@ -37,11 +37,18 @@ function Ligne({ diffusion }: { diffusion: Diffusion }) {
         </span>
 
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">
+          {/* Sur telephone la date passe au-dessus : a cote, il restait
+              83 px pour l'affiche. */}
+          <span className="block text-xs text-muted-foreground sm:hidden">
+            {diffusion.debut
+              ? `${formaterDateCourte(diffusion.debut)} à ${formaterHeure(diffusion.debut)}`
+              : "Sans date"}
+          </span>
+          <span className="block text-sm font-medium break-words sm:truncate">
             {diffusion.affiche}
           </span>
           <span className="block truncate text-xs text-muted-foreground">
-            {diffusion.uniques} spectateur{diffusion.uniques > 1 ? "s" : ""}
+            {diffusion.uniques.toLocaleString("fr-BE")} spectateur{diffusion.uniques > 1 ? "s" : ""}
             {diffusion.dureeMoyenne > 0
               ? ` · ${diffusion.dureeMoyenne.toLocaleString("fr-BE")} min en moyenne`
               : ""}
@@ -50,7 +57,7 @@ function Ligne({ diffusion }: { diffusion: Diffusion }) {
 
         <span className="shrink-0 text-right">
           <span className="block text-sm font-semibold tabular-nums">
-            {diffusion.pointe}
+            {diffusion.pointe.toLocaleString("fr-BE")}
           </span>
           <span className="block text-[0.65rem] uppercase tracking-wide text-muted-foreground">
             en même temps

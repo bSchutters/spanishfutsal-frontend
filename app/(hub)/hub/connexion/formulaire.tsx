@@ -31,7 +31,7 @@ export default function FormulaireConnexion() {
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="password">Mot de passe</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required className="h-10" />
+        <Input id="password" name="password" type="password" autoComplete="current-password" enterKeyHint="go" required className="h-10" />
       </div>
 
       {etat.erreur ? (

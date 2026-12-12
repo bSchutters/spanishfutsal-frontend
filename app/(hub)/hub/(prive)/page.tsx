@@ -1,58 +1,197 @@
-import { Cake, CalendarDays, ChevronRight, ClipboardList, Euro, Lightbulb, Radio, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Cake, CalendarDays, ChevronRight, CircleCheck, ClipboardList, Euro, Lightbulb, MapPin, Megaphone, PenLine, ShoppingBag, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Avis, EnTetePage, Etiquette, Panneau, Pastille, PastilleStatut, Rien, Vide } from "@/components/hub/mise-en-page";
-import InvitationInstallation from "@/components/hub/push/invitation-installation";
+import Itineraire from "@/components/hub/itineraire";
+import { Avis, Etiquette, LIGNE_LIEN, Pastille, Vide } from "@/components/hub/mise-en-page";
 import { chargerAccueil } from "@/hub/accueil/donnees";
-import { COULEURS_STATUT, LIBELLES_STATUT } from "@/hub/calendrier/schema";
+import {
+  bilanSaison,
+  dansCombien,
+  derniersResultats,
+  formeRecente,
+  meilleurs,
+  phraseDAccueil,
+  salutation,
+  voisinsDuClassement,
+  type Resultat,
+} from "@/hub/accueil/resume";
 import { formaterDateCourte, formaterDateSansAnnee, formaterHeure } from "@/hub/dates";
-import { libelleButsManquants } from "@/hub/joueurs/schema";
-import { exigerAccesHub } from "@/hub/session";
+import { peutEditer } from "@/hub/droits";
+import { listerMatchsSaison } from "@/hub/joueurs/donnees";
+import { exigerAccesHub, nomAffiche } from "@/hub/session";
+import { getPlayersForDisplay } from "@/lib/getPlayers";
+import { getRankings } from "@/lib/getRankings";
+import { accorder } from "@/lib/pluriel";
+import { surLaFeuille } from "@/lib/postes";
 import { cn } from "@/lib/utils";
 
-const LIEN =
-  "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none";
-
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
-/** Le lien discret en haut a droite d'un bloc, vers la page complete. */
-function ToutVoir({ href, children = "Tout voir" }: { href: string; children?: ReactNode }) {
+const CARTE = "rounded-lg border border-border bg-card";
+const SURTITRE = "text-xs font-medium text-muted-foreground";
+
+/** Une ligne de la liste « A faire » : une icone, ce qui attend, et le chemin. */
+function Tache({ href, icone, alerte = false, children }: { href: string; icone: ReactNode; alerte?: boolean; children: ReactNode }) {
   return (
-    <Link href={href} className="rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground">
+    <li>
+      <Link href={href} className={LIGNE_LIEN}>
+        <span className={cn("shrink-0 [&_svg]:size-4", alerte ? "text-destructive" : "text-primary")} aria-hidden="true">
+          {icone}
+        </span>
+        <span className={cn("min-w-0 flex-1 text-sm", alerte && "font-medium text-destructive")}>{children}</span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+const RACCOURCI =
+  "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-secondary px-2 text-sm font-medium transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4 [&_svg]:shrink-0";
+
+/** Un raccourci sous le prochain match. */
+function Raccourci({ href, icone, children }: { href: string; icone: ReactNode; children: ReactNode }) {
+  return (
+    <Link href={href} className={RACCOURCI}>
+      {icone}
       {children}
     </Link>
   );
 }
 
-/** L'icone carree en tete d'une ligne. */
-function Icone({ children }: { children: ReactNode }) {
+const FORME: Record<Resultat, { nom: string; classes: string }> = {
+  V: { nom: "victoire", classes: "bg-[#7bd389] text-[#0d2a14]" },
+  N: { nom: "nul", classes: "bg-secondary text-foreground" },
+  D: { nom: "défaite", classes: "bg-destructive/80 text-white" },
+};
+
+/** La lettre d'un resultat, sur sa couleur. */
+function Lettre({ resultat }: { resultat: Resultat }) {
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-primary" aria-hidden="true">
-      {children}
+    <span
+      className={cn("flex size-4.5 shrink-0 items-center justify-center rounded-sm text-[0.65rem] leading-none font-semibold", FORME[resultat].classes)}
+      aria-hidden="true"
+    >
+      {resultat}
     </span>
   );
 }
 
-function Chevron() {
-  return <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+/** Les derniers resultats, du plus ancien au plus recent. */
+function Forme({ resultats }: { resultats: Resultat[] }) {
+  return (
+    <span className="mt-1 flex gap-1" role="img" aria-label={`Derniers matchs : ${resultats.map((r) => FORME[r].nom).join(", ")}`}>
+      {resultats.map((r, rang) => (
+        <Lettre key={rang} resultat={r} />
+      ))}
+    </span>
+  );
+}
+
+const LIGNE = "flex items-center gap-3 border-t border-border px-4 py-2 text-sm";
+const LIEN_LIGNE = "transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
+
+/** L'en-tete d'une carte : son titre, et a droite ou aller pour tout voir. */
+function Entete({ titre, href, lien }: { titre: ReactNode; href?: string; lien?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 px-4 pt-3 pb-2">
+      <h2 className={SURTITRE}>{titre}</h2>
+      {/* Un lien ordinaire : le site public a son propre <html>, et celui-ci sert aussi aux pages du Hub. */}
+      {href && lien ? (
+        <a href={href} className="shrink-0 rounded-sm text-xs text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
+          {lien}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+/** Un podium de la saison : trois noms et leur compteur. */
+function Podium({ titre, lignes }: { titre: string; lignes: Array<{ id: number; nom: string; valeur: number }> }) {
+  return (
+    <div className="min-w-0">
+      <h3 className="text-xs text-muted-foreground">{titre}</h3>
+      {lignes.length === 0 ? (
+        <p className="mt-1 text-sm text-muted-foreground">Personne encore.</p>
+      ) : (
+        <ol className="mt-1 flex flex-col gap-1">
+          {lignes.map((ligne) => (
+            <li key={ligne.id} className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="min-w-0 truncate">{ligne.nom}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{ligne.valeur}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Un chiffre de la saison, qui ouvre sa page. */
+function Chiffre({ href, libelle, valeur, detail, children }: { href: string; libelle: string; valeur: ReactNode; detail?: string; children?: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="flex min-w-0 flex-col rounded-md bg-secondary/50 px-3 py-2.5 transition-colors last:odd:col-span-2 hover:bg-secondary focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <span className={SURTITRE}>{libelle}</span>
+      <span className="text-xl font-semibold tabular-nums">{valeur}</span>
+      {detail ? <span className="truncate text-xs text-muted-foreground">{detail}</span> : null}
+      {children}
+    </Link>
+  );
 }
 
 /**
- * L'accueil du Hub : ce qui attend la personne, du plus urgent au moins
- * urgent. Chaque bloc n'apparait que si elle a le droit sur son module.
+ * L'accueil du Hub : le prochain match en tete, une seule liste de ce qui
+ * attend la personne, puis la saison en quelques chiffres. Une ligne ou un
+ * chiffre n'apparait que s'il a quelque chose a dire, et que si la personne
+ * a le droit sur son module. Refait le 12/12/2026 : sept blocs de meme poids,
+ * dont la moitie disaient « rien », laissaient le match au second plan.
  */
 export default async function AccueilHub({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {
   const { user } = await exigerAccesHub();
   const { refus } = await searchParams;
-  const accueil = await chargerAccueil(user);
-  const { blocs } = accueil;
+  const maintenant = new Date();
+  const accueil = await chargerAccueil(user, maintenant);
+  const { blocs, prochainMatch: match } = accueil;
+  const [saison, joueurs, classement] = blocs.joueurs
+    ? await Promise.all([listerMatchsSaison(), getPlayersForDisplay(), getRankings()])
+    : [null, [], []];
+
+  const bilan = saison?.saisonActive ? bilanSaison(saison.matchs) : null;
+  const joues = bilan ? bilan.victoires + bilan.nuls + bilan.defaites : 0;
+  const forme = saison?.saisonActive ? formeRecente(saison.matchs) : [];
+  const rang = classement.find((ligne) => ligne.isClub);
+  const voisins = voisinsDuClassement(classement);
+  const resultats = saison?.saisonActive ? derniersResultats(saison.matchs) : [];
+  const surFeuille = joueurs.filter((j) => j.actif && surLaFeuille(j.poste));
+  const podium = (valeur: (j: (typeof surFeuille)[number]) => number) =>
+    meilleurs(surFeuille, valeur).map((j) => ({ id: j.id, nom: `${j.prenom.charAt(0)}. ${j.nom}`, valeur: valeur(j) }));
+  const buteurs = podium((j) => j.stats.goals);
+  const passeurs = podium((j) => j.stats.assists);
+  const aVenir = blocs.calendrier ? accueil.aVenir : [];
+  const direct = blocs.direct ? accueil.dernierDirect : null;
+
+  const feuilles = blocs.saisieStats ? accueil.feuillesARemplir : [];
+  // Les posts de la personne, un par ligne ; ceux en retard sont deja dans l'alerte.
+  const posts = blocs.calendrier ? accueil.mesPosts.filter((p) => !p.enRetard) : [];
+  const aFaire =
+    (blocs.calendrier ? accueil.postsEnRetard + posts.length + accueil.ideesAVoter : 0) +
+    feuilles.length +
+    (blocs.pack ? accueil.commandesRecues + accueil.commandesAPayer : 0);
+
   const aucunBloc = !Object.values(blocs).some(Boolean);
+  const chiffres = Boolean((bilan && joues > 0) || direct);
 
   return (
     <>
-      <EnTetePage titre="Accueil" description="Ce qui vous attend dans le Hub." />
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">
+          {salutation(maintenant)} {nomAffiche(user)}
+        </h1>
+        {aucunBloc ? null : <p className="mt-0.5 text-sm text-muted-foreground">{phraseDAccueil(aFaire)}</p>}
+      </div>
 
       {refus === "admin" ? (
         <Avis>Cette page est réservée aux administrateurs.</Avis>
@@ -60,223 +199,217 @@ export default async function AccueilHub({ searchParams }: { searchParams: Promi
         <Avis>Vous n&apos;avez pas le droit nécessaire sur ce module. Demandez à un administrateur.</Avis>
       ) : null}
 
-      <InvitationInstallation />
+      {aucunBloc ? <Vide>Aucun module ne vous est ouvert. Un administrateur peut les activer depuis votre fiche.</Vide> : null}
 
-      {aucunBloc ? (
-        <Vide>Aucun module ne vous est ouvert. Un administrateur peut les activer depuis votre fiche.</Vide>
-      ) : null}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          {blocs.calendrier && match ? (
+            <section className={cn(CARTE, "p-4")}>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className={SURTITRE}>Prochain match</h2>
+                <Etiquette>{dansCombien(match.debut, maintenant)}</Etiquette>
+              </div>
+              <p className="mt-2 text-lg leading-snug font-semibold break-words">{match.titre}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {majuscule(formaterDateSansAnnee(match.debut))} à {formaterHeure(match.debut)} · {match.domicile ? "Domicile" : "Extérieur"}
+              </p>
+              {match.lieu || match.competition ? (
+                <p className="text-sm break-words text-muted-foreground">{[match.lieu, match.competition].filter(Boolean).join(" · ")}</p>
+              ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Raccourci href={`/hub/calendrier/evenements/${match.id}`} icone={<CalendarDays aria-hidden="true" />}>
+                  Fiche
+                </Raccourci>
+                {match.adresse || match.lieu ? (
+                  <Itineraire destination={match.adresse || match.lieu || ""} className={RACCOURCI}>
+                    <MapPin aria-hidden="true" />
+                    Itinéraire
+                  </Itineraire>
+                ) : null}
+                {peutEditer(user, "live") ? (
+                  <Raccourci href="/hub/retard" icone={<Megaphone aria-hidden="true" />}>
+                    Retard
+                  </Raccourci>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
 
-      {blocs.calendrier && accueil.postsEnRetard > 0 ? (
-        <Link
-          href="/hub/calendrier/a-faire"
-          className="flex items-center gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm transition-colors hover:bg-destructive/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
-        >
-          <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="font-semibold text-destructive">{pluriel(accueil.postsEnRetard, "post")} en retard</span>
-            {accueil.postsEnRetard > 1 ? " : leur date est passée" : " : sa date est passée"} sans publication.
-          </span>
-          <Chevron />
-        </Link>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
-        {blocs.calendrier ? (
-          <Panneau titre="Prochain match">
-            {accueil.prochainMatch ? (
-              <Link href={`/hub/calendrier/evenements/${accueil.prochainMatch.id}`} className={LIEN}>
-                <Icone>
-                  <CalendarDays className="size-4" />
-                </Icone>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{accueil.prochainMatch.titre}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {majuscule(formaterDateSansAnnee(accueil.prochainMatch.debut))} à{" "}
-                    {formaterHeure(accueil.prochainMatch.debut)}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {[
-                      accueil.prochainMatch.domicile ? "Domicile" : "Extérieur",
-                      accueil.prochainMatch.lieu,
-                      accueil.prochainMatch.competition,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                <Chevron />
-              </Link>
-            ) : (
-              <Rien>Aucun match à venir dans le calendrier.</Rien>
-            )}
-          </Panneau>
-        ) : null}
-
-        {blocs.calendrier ? (
-          <Panneau titre="Mes posts à faire" actions={<ToutVoir href="/hub/calendrier/a-faire?mes=1" />}>
-            {accueil.mesPosts.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {accueil.mesPosts.map((p) => (
-                  <li key={p.id}>
-                    <Link href={`/hub/calendrier/evenements/${p.id}`} className={LIEN}>
-                      <Pastille couleur={p.couleur} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{p.titre}</span>
-                        <span
-                          className={cn("block text-xs", p.enRetard ? "font-medium text-destructive" : "text-muted-foreground")}
-                        >
-                          {formaterDateCourte(p.debut)} à {formaterHeure(p.debut)}
-                          {p.enRetard ? " · en retard" : ""}
-                        </span>
+          {aucunBloc ? null : (
+            <section className={CARTE}>
+              <h2 className={cn(SURTITRE, "px-4 pt-3 pb-2")}>À faire</h2>
+              {aFaire === 0 ? (
+                <p className="flex items-center gap-2.5 border-t border-border px-4 py-3 text-sm text-muted-foreground">
+                  <CircleCheck className="size-4 shrink-0 text-[#7bd389]" aria-hidden="true" />
+                  Tout est à jour.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border border-t border-border">
+                  {blocs.calendrier && accueil.postsEnRetard > 0 ? (
+                    <Tache href="/hub/calendrier/a-faire" icone={<TriangleAlert />} alerte>
+                      {accueil.postsEnRetard} {accorder(accueil.postsEnRetard, "post en retard", "posts en retard")}
+                    </Tache>
+                  ) : null}
+                  {posts.map((p) => (
+                    <Tache key={p.id} href={`/hub/calendrier/evenements/${p.id}`} icone={<PenLine />}>
+                      <span className="block break-words">{p.titre}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        À publier le {formaterDateCourte(p.debut)} à {formaterHeure(p.debut)}
                       </span>
-                      <span className="text-xs">
-                        <PastilleStatut couleur={COULEURS_STATUT[p.statut]} libelle={LIBELLES_STATUT[p.statut]} />
+                    </Tache>
+                  ))}
+                  {feuilles.map((m) => (
+                    <Tache key={m.id} href={`/hub/joueurs/stats/${m.id}`} icone={<ClipboardList />}>
+                      Feuille de stats : {m.adversaire}
+                      {m.score ? <span className="text-muted-foreground tabular-nums"> · {m.score}</span> : null}
+                    </Tache>
+                  ))}
+                  {blocs.calendrier && accueil.ideesAVoter > 0 ? (
+                    <Tache href="/hub/idees" icone={<Lightbulb />}>
+                      {accueil.ideesAVoter} {accorder(accueil.ideesAVoter, "idée à voter", "idées à voter")}
+                    </Tache>
+                  ) : null}
+                  {blocs.pack && accueil.commandesRecues > 0 ? (
+                    <Tache href="/hub/pack/commandes" icone={<ShoppingBag />}>
+                      {accueil.commandesRecues} {accorder(accueil.commandesRecues, "commande à passer", "commandes à passer")} chez Joma
+                    </Tache>
+                  ) : null}
+                  {blocs.pack && accueil.commandesAPayer > 0 ? (
+                    <Tache href="/hub/pack/commandes?statut=toutes&paiement=a-payer" icone={<Euro />}>
+                      {accueil.commandesAPayer} {accorder(accueil.commandesAPayer, "commande à payer", "commandes à payer")}
+                    </Tache>
+                  ) : null}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {aVenir.length > 0 ? (
+            <section className={CARTE}>
+              <Entete titre="Cette semaine" href="/hub/calendrier" lien="Calendrier" />
+              <ul>
+                {aVenir.map((e) => (
+                  <li key={`${e.cle}-${e.debut}`}>
+                    <Link href={`/hub/calendrier/evenements/${e.id}`} className={cn(LIGNE, LIEN_LIGNE)}>
+                      <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums">
+                        <span className="block capitalize">{formaterDateCourte(e.debut)}</span>
+                        {e.journeeEntiere ? null : <span className="block">{formaterHeure(e.debut)}</span>}
+                      </span>
+                      <Pastille couleur={e.couleur ?? e.couleurType} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words">{e.titre}</span>
+                        {e.lieuNom ? <span className="block truncate text-xs text-muted-foreground">{e.lieuNom}</span> : null}
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <Rien>Aucun post ne vous attend.</Rien>
-            )}
-          </Panneau>
-        ) : null}
+            </section>
+          ) : null}
+        </div>
 
-        {blocs.saisieStats ? (
-          <Panneau titre="Feuilles de stats à remplir" actions={<ToutVoir href="/hub/joueurs/stats" />}>
-            {accueil.feuillesARemplir.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {accueil.feuillesARemplir.map((m) => (
+        <div className="flex min-w-0 flex-col gap-4">
+          {chiffres ? (
+            // Une carte comme les autres, titre dedans : son bord haut s'aligne sur
+            // celui du prochain match. Deux cases par ligne, jamais trois et une.
+            <section className={CARTE}>
+              <h2 className={cn(SURTITRE, "px-4 pt-3 pb-2")}>La saison</h2>
+              <div className="grid grid-cols-2 gap-2 px-3 pb-3">
+                {bilan && joues > 0 ? (
+                  <Chiffre
+                    href="/hub/joueurs/saison"
+                    libelle="Bilan"
+                    valeur={`${bilan.victoires}-${bilan.nuls}-${bilan.defaites}`}
+                    detail="V-N-D"
+                  >
+                    {forme.length > 0 ? <Forme resultats={forme} /> : null}
+                  </Chiffre>
+                ) : null}
+                {direct ? (
+                  <Chiffre href={`/hub/direct/${direct.id}`} libelle="Dernier direct" valeur={direct.uniques.toLocaleString("fr-BE")} detail={accorder(direct.uniques, "spectateur", "spectateurs")} />
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {rang && voisins.length > 0 ? (
+            <section className={CARTE}>
+              <Entete
+                titre={
+                  <>
+                    Classement · {rang.position}
+                    {rang.position === 1 ? "er" : "e"} sur {classement.length}
+                  </>
+                }
+                href="/classement"
+                lien="Tout le classement"
+              />
+              <ol>
+                {voisins.map((ligne) => (
+                  <li key={ligne.id} className={cn(LIGNE, ligne.isClub && "bg-secondary/50 font-semibold")}>
+                    <span className="w-5 shrink-0 text-end text-muted-foreground tabular-nums">{ligne.position}</span>
+                    <span className="min-w-0 flex-1 truncate">{ligne.teamName}</span>
+                    {/* L'ecart avec le club ; sur sa ligne, rien a comparer. */}
+                    <span className="w-8 shrink-0 text-end text-xs font-normal text-muted-foreground tabular-nums">
+                      {ligne.isClub ? "" : ligne.ecart > 0 ? `+${ligne.ecart}` : ligne.ecart}
+                    </span>
+                    <span className="w-12 shrink-0 text-end tabular-nums">{ligne.points} pts</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {resultats.length > 0 ? (
+            <section className={CARTE}>
+              <Entete titre="Derniers résultats" href="/hub/joueurs/stats" lien="Tous les matchs" />
+              <ul>
+                {resultats.map(({ match: m, resultat }) => (
                   <li key={m.id}>
-                    <Link href={`/hub/joueurs/stats/${m.id}`} className={LIEN}>
-                      <Icone>
-                        <ClipboardList className="size-4" />
-                      </Icone>
+                    <Link href={`/hub/joueurs/stats/${m.id}`} className={cn(LIGNE, LIEN_LIGNE)}>
+                      <Lettre resultat={resultat} />
+                      <span className="sr-only">{FORME[resultat].nom}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
-                          {m.domicile ? "UDA" : m.adversaire} vs {m.domicile ? m.adversaire : "UDA"}
-                        </span>
+                        <span className="block truncate">{m.adversaire}</span>
                         <span className="block text-xs text-muted-foreground">
                           {formaterDateCourte(m.debut)} · {m.domicile ? "Domicile" : "Extérieur"}
-                          {m.butsManquants > 0 ? ` · ${libelleButsManquants(m.butsManquants)}` : ""}
                         </span>
                       </span>
-                      {m.score ? <Etiquette className="tabular-nums">{m.score}</Etiquette> : null}
-                      <Chevron />
+                      <span className="shrink-0 font-semibold tabular-nums">{m.score}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <Rien>Toutes les feuilles des matchs joués sont complètes.</Rien>
-            )}
-          </Panneau>
-        ) : null}
+            </section>
+          ) : null}
 
-        {blocs.calendrier ? (
-          <Panneau titre="Idées à voter">
-            {accueil.ideesAVoter > 0 ? (
-              <Link href="/hub/idees" className={LIEN}>
-                <Icone>
-                  <Lightbulb className="size-4" />
-                </Icone>
-                <span className="min-w-0 flex-1 text-sm">
-                  {pluriel(accueil.ideesAVoter, "idée")} {accueil.ideesAVoter > 1 ? "attendent" : "attend"} votre avis
-                </span>
-                <Chevron />
-              </Link>
-            ) : (
-              <Rien>Vous avez donné votre avis sur toutes les nouvelles idées.</Rien>
-            )}
-          </Panneau>
-        ) : null}
+          {buteurs.length > 0 || passeurs.length > 0 ? (
+            <section className={CARTE}>
+              <Entete titre="Meilleurs joueurs" href="/hub/joueurs/saison" lien="Toute la saison" />
+              <div className="grid grid-cols-2 gap-4 border-t border-border px-4 py-3">
+                <Podium titre="Buteurs" lignes={buteurs} />
+                <Podium titre="Passeurs" lignes={passeurs} />
+              </div>
+            </section>
+          ) : null}
 
-        {blocs.joueurs ? (
-          <Panneau titre="Anniversaires de la semaine" description="Aujourd'hui et les six jours suivants.">
-            {accueil.anniversaires.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {accueil.anniversaires.map((a) => (
-                  <li key={a.id} className="flex items-center gap-3 px-4 py-3">
-                    <Icone>
-                      <Cake className="size-4" />
-                    </Icone>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {a.prenom} {a.nom}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">{a.age} ans</span>
+          {blocs.joueurs && accueil.anniversaires.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {accueil.anniversaires.map((a) => (
+                <li key={a.id} className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                  <Cake className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">
+                    <span className={a.dansJours === 0 ? "font-medium text-foreground" : undefined}>
+                      {a.prenom} {a.nom}
                     </span>
-                    <span className={cn("shrink-0 text-xs", a.dansJours === 0 ? "font-semibold text-primary" : "text-muted-foreground")}>
-                      {a.dansJours === 0
-                        ? "Aujourd'hui"
-                        : a.dansJours === 1
-                          ? "Demain"
-                          : majuscule(formaterDateSansAnnee(`${a.jour}T12:00:00Z`))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Rien>Aucun anniversaire cette semaine.</Rien>
-            )}
-          </Panneau>
-        ) : null}
-
-        {blocs.direct ? (
-          <Panneau titre="Dernier direct" actions={<ToutVoir href="/hub/direct" />}>
-            {accueil.dernierDirect ? (
-              <Link href={`/hub/direct/${accueil.dernierDirect.id}`} className={LIEN}>
-                <Icone>
-                  <Radio className="size-4" />
-                </Icone>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{accueil.dernierDirect.affiche}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {accueil.dernierDirect.debut ? formaterDateCourte(accueil.dernierDirect.debut) : "Sans date"} ·{" "}
-                    {pluriel(accueil.dernierDirect.uniques, "spectateur")} · {accueil.dernierDirect.pointe} en même temps
+                    , {a.age} ans{" "}
+                    {a.dansJours === 0 ? "aujourd'hui" : a.dansJours === 1 ? "demain" : formaterDateSansAnnee(`${a.jour}T12:00:00Z`)}
                   </span>
-                  {accueil.dernierDirect.evolutionUniques !== null ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {accueil.dernierDirect.evolutionUniques > 0 ? "+" : ""}
-                      {accueil.dernierDirect.evolutionUniques} % de spectateurs par rapport au direct précédent
-                    </span>
-                  ) : null}
-                </span>
-                <Chevron />
-              </Link>
-            ) : (
-              <Rien>Aucune diffusion pour l&apos;instant.</Rien>
-            )}
-          </Panneau>
-        ) : null}
-        {blocs.pack ? (
-          <Panneau titre="Pack" actions={<ToutVoir href="/hub/pack/commandes?statut=toutes" />}>
-            {accueil.commandesRecues > 0 ? (
-              <Link href="/hub/pack/commandes" className={LIEN}>
-                <Icone>
-                  <ShoppingBag className="size-4" />
-                </Icone>
-                <span className="min-w-0 flex-1 text-sm">
-                  {pluriel(accueil.commandesRecues, "commande")} {accueil.commandesRecues > 1 ? "attendent" : "attend"} d&apos;être
-                  passée{accueil.commandesRecues > 1 ? "s" : ""} chez Joma
-                </span>
-                <Chevron />
-              </Link>
-            ) : null}
-            {accueil.commandesAPayer > 0 ? (
-              <Link href="/hub/pack/commandes?statut=toutes&paiement=a-payer" className={LIEN}>
-                <Icone>
-                  <Euro className="size-4" />
-                </Icone>
-                <span className="min-w-0 flex-1 text-sm">
-                  {pluriel(accueil.commandesAPayer, "commande")} à payer
-                </span>
-                <Chevron />
-              </Link>
-            ) : null}
-            {accueil.commandesRecues === 0 && accueil.commandesAPayer === 0 ? <Rien>Aucune commande en attente.</Rien> : null}
-          </Panneau>
-        ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </div>
     </>
   );

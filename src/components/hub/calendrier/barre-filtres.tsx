@@ -39,8 +39,8 @@ export default function BarreFiltres({
             {actifs > 0 ? <Badge variant="compte">{actifs}</Badge> : null}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 p-0">
-          <div className="max-h-[70vh] overflow-y-auto p-4">
+        <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-0">
+          <div className="max-h-[70dvh] overflow-y-auto p-4">
             <fieldset className="mb-4">
               <legend className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Types</legend>
               <div className="flex flex-col gap-2">

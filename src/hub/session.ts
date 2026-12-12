@@ -74,6 +74,15 @@ export async function exigerAdmin(): Promise<SessionHub> {
 }
 
 /** Prenom et nom, sinon le debut de l'adresse e-mail, jamais l'adresse entiere. */
+/**
+ * Les premiers caracteres tels qu'on les lit. `texte[0]` coupe un emoji ou une
+ * lettre accentuee composee en deux et donne un caractere invalide.
+ */
+function debut(texte: string, combien: number): string {
+  const decoupe = new Intl.Segmenter("fr", { granularity: "grapheme" });
+  return [...decoupe.segment(texte)].slice(0, combien).map((s) => s.segment).join("");
+}
+
 /** Les initiales d'une personne, ou les deux premieres lettres de son adresse. */
 export function initiales({
   first_name,
@@ -82,9 +91,9 @@ export function initiales({
 }: Pick<UtilisateurSession, "email" | "first_name" | "last_name">): string {
   const prenom = first_name?.trim();
   const nom = last_name?.trim();
-  if (prenom && nom) return `${prenom[0]}${nom[0]}`.toUpperCase();
-  if (prenom) return prenom.slice(0, 2).toUpperCase();
-  return email.slice(0, 2).toUpperCase();
+  if (prenom && nom) return `${debut(prenom, 1)}${debut(nom, 1)}`.toUpperCase();
+  if (prenom) return debut(prenom, 2).toUpperCase();
+  return debut(email, 2).toUpperCase();
 }
 
 /** Le prenom seul, sinon le debut de l'adresse : entre six ou sept personnes, Bryan ne veut que ca. */

@@ -10,6 +10,7 @@ import { chargerMembre, type Membre } from "@/hub/membres/donnees";
 import { nettoyerSelonAcces, schemaDroitsMembre, schemaNouveauMembre, versLignesModules } from "@/hub/membres/schema";
 import { estSuperAdmin } from "@/hub/droits";
 import { exigerAdmin } from "@/hub/session";
+import { messageDErreur as messageDe } from "@/hub/erreurs";
 import { getPayloadClient } from "@/lib/payload";
 
 z.config({ jitless: true });
@@ -26,12 +27,6 @@ z.config({ jitless: true });
 
 const premiereErreur = (erreur: z.core.$ZodError) => erreur.issues[0]?.message ?? "Vérifiez votre saisie.";
 
-function messageDe(erreur: unknown): string {
-  if (erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string") {
-    return erreur.message;
-  }
-  return "L'enregistrement a échoué.";
-}
 
 export async function enregistrerDroitsMembre(saisie: unknown): Promise<Resultat<Membre>> {
   const { user } = await exigerAdmin();

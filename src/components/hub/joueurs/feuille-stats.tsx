@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { enregistrerFeuilleStats } from "@/hub/actions/joueurs";
+import { SIGLE_DU_CLUB } from "@/hub/club";
 import { formaterDateCourte, formaterHeure } from "@/hub/dates";
 import type { FeuilleStats, JoueurFeuille } from "@/hub/joueurs/donnees";
 import {
@@ -19,6 +20,7 @@ import {
   ecartAvecLeScore,
   LIBELLES_ETAT_SAISIE,
   type LigneStats,
+  type SansAuteur,
 } from "@/hub/joueurs/schema";
 import { cn } from "@/lib/utils";
 
@@ -82,8 +84,10 @@ function Numero({ joueur }: { joueur: JoueurFeuille }) {
 function NomJoueur({ joueur }: { joueur: JoueurFeuille }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
-      <span className="truncate text-sm font-medium">
-        {joueur.prenom} {joueur.nom}
+      {/* « NOM Prenom », comme dans l'Effectif : c'est le nom de famille
+          qui distingue deux joueurs, il n'est plus coupe. */}
+      <span className="min-w-0 text-sm leading-tight break-words">
+        <span className="font-medium">{joueur.nom.toUpperCase()}</span> {joueur.prenom}
       </span>
       {joueur.capitaine ? <Etiquette>C</Etiquette> : null}
     </span>
@@ -128,7 +132,7 @@ function LigneJoueur({ joueur, lignes, enCours, onBasculer, onChanger }: Commun 
       {ligne ? (
         <div className="mt-3 flex flex-col gap-2 sm:pl-11">
           {/* Deux compteurs par ligne sur telephone : quatre ne tiennent pas avec des boutons de la taille d'un pouce. */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2 sm:flex sm:flex-wrap sm:gap-4">
             <Compteur libelle="Buts" valeur={ligne.buts} max={30} disabled={enCours} onChange={(v) => onChanger(joueur.id, { buts: v })} />
             <Compteur libelle="Assists" valeur={ligne.assists} max={30} disabled={enCours} onChange={(v) => onChanger(joueur.id, { assists: v })} />
             <Compteur libelle="Jaunes" valeur={ligne.jaunes} max={2} disabled={enCours} onChange={(v) => onChanger(joueur.id, { jaunes: v })} />
@@ -172,8 +176,10 @@ function Groupe({ titre, liste, ...commun }: Commun & { titre: string; liste: Jo
   );
 }
 
-const cle = (lignes: ReadonlyMap<number, LigneStats>) =>
-  JSON.stringify([...lignes.values()].sort((a, b) => a.joueurId - b.joueurId));
+const cle = (lignes: ReadonlyMap<number, LigneStats>, sansAuteur: SansAuteur) =>
+  JSON.stringify([[...lignes.values()].sort((a, b) => a.joueurId - b.joueurId), sansAuteur]);
+
+const parJoueur = (lignes: readonly LigneStats[]) => new Map(lignes.map((l) => [l.joueurId, l]));
 
 /**
  * La feuille de stats d'un match. On coche qui a joue, puis on ajuste buts,
@@ -184,14 +190,70 @@ const cle = (lignes: ReadonlyMap<number, LigneStats>) =>
 export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { feuille: FeuilleStats; peutEditer: boolean }) {
   const router = useRouter();
   const [feuille, setFeuille] = useState(initiale);
-  const [lignes, setLignes] = useState<Map<number, LigneStats>>(() => new Map(initiale.lignes.map((l) => [l.joueurId, l])));
-  const [enregistre, setEnregistre] = useState(() => cle(new Map(initiale.lignes.map((l) => [l.joueurId, l]))));
+  const [lignes, setLignes] = useState<Map<number, LigneStats>>(() => parJoueur(initiale.lignes));
+  // Les buts du score qui n'ont pas d'auteur chez nous : ceux que l'adversaire
+  // a marques contre son camp, ou tous quand le match est gagne par forfait.
+  const [sansAuteur, setSansAuteur] = useState<SansAuteur>({ csc: initiale.match.csc, forfait: initiale.match.forfait });
+  const [enregistre, setEnregistre] = useState(() =>
+    cle(parJoueur(initiale.lignes), { csc: initiale.match.csc, forfait: initiale.match.forfait }),
+  );
   const [enCours, lancer] = useTransition();
 
   const { match, joueurs } = feuille;
-  const modifie = cle(lignes) !== enregistre;
+  const modifie = cle(lignes, sansAuteur) !== enregistre;
   const presentes = useMemo(() => [...lignes.values()], [lignes]);
-  const ecart = ecartAvecLeScore(presentes, match.butsClub);
+  const ecart = ecartAvecLeScore(presentes, match.butsClub, sansAuteur);
+
+  // Le brouillon : la saisie en cours, gardee dans le navigateur a chaque
+  // geste. Une feuille se remplit au bord du terrain, sur un telephone dont
+  // l'onglet peut etre ferme ou recharge a tout moment : a la reouverture, la
+  // saisie est la. Il ne vaut que pour la version de la feuille sur laquelle
+  // il a ete ecrit, et part des qu'elle est enregistree.
+  const cleBrouillon = `hub:feuille-stats:${initiale.match.id}`;
+
+  useEffect(() => {
+    try {
+      const brut = window.localStorage.getItem(cleBrouillon);
+      if (!brut) return;
+      const brouillon = JSON.parse(brut) as { empreinte?: string; lignes?: LigneStats[]; sansAuteur?: SansAuteur };
+      if (brouillon.empreinte !== initiale.empreinte || !Array.isArray(brouillon.lignes) || !brouillon.sansAuteur) {
+        window.localStorage.removeItem(cleBrouillon);
+        return;
+      }
+      // Lu apres le premier rendu : le serveur ne connait pas ce brouillon,
+      // et le rendre d'emblee ferait diverger les deux rendus.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLignes(parJoueur(brouillon.lignes));
+      setSansAuteur(brouillon.sansAuteur);
+      toast("Brouillon repris : votre saisie non enregistrée est de retour.", {
+        id: "brouillon-feuille",
+        duration: 10000,
+        action: {
+          label: "Abandonner",
+          onClick: () => {
+            setLignes(parJoueur(initiale.lignes));
+            setSansAuteur({ csc: initiale.match.csc, forfait: initiale.match.forfait });
+          },
+        },
+      });
+    } catch {
+      // Un brouillon illisible ou un stockage refuse : la feuille s'ouvre telle qu'enregistree.
+    }
+    // Une seule fois, a l'ouverture de la feuille.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (!modifie) return void window.localStorage.removeItem(cleBrouillon);
+      window.localStorage.setItem(
+        cleBrouillon,
+        JSON.stringify({ empreinte: feuille.empreinte, lignes: presentes, sansAuteur }),
+      );
+    } catch {
+      // Stockage plein ou refuse : la saisie continue sans brouillon.
+    }
+  }, [cleBrouillon, modifie, presentes, sansAuteur, feuille.empreinte]);
 
   // Une feuille modifiee ne se perd pas sur un rechargement par megarde.
   useEffect(() => {
@@ -233,16 +295,41 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
     });
   };
 
+  // Vider efface vingt lignes d'un geste : la notification garde de quoi
+  // les remettre.
+  const vider = () => {
+    const avant = lignes;
+    setLignes(new Map());
+    toast("Feuille vidée.", { duration: 8000, action: { label: "Annuler", onClick: () => setLignes(avant) } });
+  };
+
   const commun = { lignes, enCours, onBasculer: basculer, onChanger: changer };
 
   const enregistrer = () => {
     lancer(async () => {
-      const r = await enregistrerFeuilleStats({ matchId: match.id, lignes: presentes });
-      if (!r.ok || !r.donnees) return void toast.error(r.ok ? "Enregistré, mais impossible à relire." : r.erreur);
+      const r = await enregistrerFeuilleStats({
+        matchId: match.id,
+        lignes: presentes,
+        ...sansAuteur,
+        empreinte: feuille.empreinte,
+      });
+      if (!r.ok || !r.donnees) {
+        const message = r.ok ? "Enregistré, mais impossible à relire." : r.erreur;
+        // Quelqu'un d'autre a enregistre entre-temps : rien n'est ecrit, et la
+        // seule suite utile est de relire sa version.
+        return void toast.error(
+          message,
+          message.includes("Rechargez")
+            ? { duration: 15000, action: { label: "Recharger", onClick: () => window.location.reload() } }
+            : undefined,
+        );
+      }
       setFeuille(r.donnees);
-      const relues = new Map(r.donnees.lignes.map((l) => [l.joueurId, l]));
+      const relues = parJoueur(r.donnees.lignes);
+      const relu = { csc: r.donnees.match.csc, forfait: r.donnees.match.forfait };
       setLignes(relues);
-      setEnregistre(cle(relues));
+      setSansAuteur(relu);
+      setEnregistre(cle(relues, relu));
       toast.success("Feuille enregistrée.");
       router.refresh();
     });
@@ -256,7 +343,7 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
           Tous les matchs
         </Link>
         <h1 className="text-xl font-semibold tracking-tight">
-          {match.domicile ? "UDA" : match.adversaire} vs {match.domicile ? match.adversaire : "UDA"}
+          {match.domicile ? SIGLE_DU_CLUB : match.adversaire} vs {match.domicile ? match.adversaire : SIGLE_DU_CLUB}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {match.debut ? `${formaterDateCourte(match.debut)}${match.sansHeure ? "" : ` à ${formaterHeure(match.debut)}`}` : "Date à venir"}
@@ -274,23 +361,29 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
   );
 
   if (!peutEditer) {
-    const parJoueur = new Map(joueurs.map((j) => [j.id, j]));
+    const fiches = new Map(joueurs.map((j) => [j.id, j]));
     return (
       <>
         {enTete}
+        {match.forfait ? <p className="text-sm text-muted-foreground">Match gagné par forfait.</p> : null}
+        {!match.forfait && match.csc > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {match.csc} but{match.csc > 1 ? "s" : ""} contre son camp de l&apos;adversaire.
+          </p>
+        ) : null}
         {presentes.length === 0 ? (
           <Vide>Aucune statistique saisie pour ce match.</Vide>
         ) : (
           <Panneau>
             <ul className="divide-y divide-border">
               {presentes.map((ligne) => {
-                const joueur = parJoueur.get(ligne.joueurId);
+                const joueur = fiches.get(ligne.joueurId);
                 if (!joueur) return null;
                 return (
-                  <li key={ligne.joueurId} className="flex items-center gap-3 px-4 py-3">
+                  <li key={ligne.joueurId} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-3">
                     <Numero joueur={joueur} />
                     <NomJoueur joueur={joueur} />
-                    <span className="shrink-0 text-xs text-muted-foreground">{resumeLigne(ligne)}</span>
+                    <span className="text-xs text-muted-foreground max-sm:w-full max-sm:ps-10 sm:shrink-0">{resumeLigne(ligne)}</span>
                   </li>
                 );
               })}
@@ -311,14 +404,41 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
           <Button type="button" variant="hubSecondary" size="sm" onClick={toutLEffectif} disabled={enCours || lignes.size === joueurs.length}>
             Tout l&apos;effectif a joué
           </Button>
-          <Button type="button" variant="hubSecondary" size="sm" onClick={() => setLignes(new Map())} disabled={enCours || lignes.size === 0}>
+          <Button type="button" variant="hubSecondary" size="sm" onClick={vider} disabled={enCours || lignes.size === 0}>
             Vider
           </Button>
         </div>
       </div>
 
+      {joueurs.length === 0 ? <Vide>Aucun joueur actif dans l&apos;effectif : ajoutez-les dans Effectif.</Vide> : null}
       <Groupe titre="Gardiens" liste={gardiens} {...commun} />
       <Groupe titre="Joueurs de champ" liste={champ} {...commun} />
+
+      <Panneau titre="Buts sans auteur">
+        <div className="flex flex-col gap-3 px-4 py-3">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              checked={sansAuteur.forfait}
+              onCheckedChange={(coche) => setSansAuteur((avant) => ({ ...avant, forfait: coche === true }))}
+              disabled={enCours}
+            />
+            Match gagné par forfait
+          </label>
+          {sansAuteur.forfait ? (
+            <p className="text-xs text-muted-foreground">Les buts du score ne sont attribués à personne.</p>
+          ) : (
+            <div className="w-32">
+              <Compteur
+                libelle="Contre son camp"
+                valeur={sansAuteur.csc}
+                max={30}
+                disabled={enCours}
+                onChange={(v) => setSansAuteur((avant) => ({ ...avant, csc: v }))}
+              />
+            </div>
+          )}
+        </div>
+      </Panneau>
 
       {/*
         Collee au bas de la zone qui defile. Un element sticky se cale sur la
@@ -333,7 +453,7 @@ export default function FeuilleStatsMatch({ feuille: initiale, peutEditer }: { f
             <span className="font-medium">
               {lignes.size} joueur{lignes.size > 1 ? "s" : ""} · {butsSaisis(presentes)} but{butsSaisis(presentes) > 1 ? "s" : ""}
             </span>
-            {ecart ? <span className="block text-xs text-[#f2c14e]">{ecart}</span> : null}
+            {ecart ? <span className="block text-xs text-[color:var(--hub-attention)]">{ecart}</span> : null}
             {modifie && !ecart ? <span className="block text-xs text-muted-foreground">Modifications non enregistrées.</span> : null}
           </div>
           <Button type="button" variant="hub" onClick={enregistrer} disabled={enCours || !modifie}>

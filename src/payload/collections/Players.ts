@@ -37,17 +37,23 @@ export const Players: CollectionConfig = {
       name: 'prenom',
       type: 'text',
       required: true,
+      // Les memes limites que la fiche joueur du Hub (src/hub/joueurs/fiche.ts).
+      maxLength: 60,
       label: 'Prenom',
     },
     {
       name: 'nom',
       type: 'text',
       required: true,
+      maxLength: 80,
       label: 'Nom',
     },
     {
       name: 'numero',
       type: 'number',
+      // Les bornes de la fiche du Hub : un 100 ou un negatif saisi ici la bloquait ensuite.
+      min: 0,
+      max: 99,
       label: 'Numero',
       admin: { description: "Le numero du joueur, sur le site comme dans le Hub. Le staff n'en a pas." },
     },

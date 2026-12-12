@@ -17,7 +17,7 @@ export default function EntreePack({ jeton }: { jeton: string }) {
     <form action={action} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="pack-mot-de-passe">Mot de passe</Label>
-        <Input id="pack-mot-de-passe" name="motDePasse" type="password" autoComplete="off" required className="h-10" />
+        <Input id="pack-mot-de-passe" name="motDePasse" type="password" autoComplete="off" enterKeyHint="go" required className="h-10" />
         <p className="text-xs text-muted-foreground">Le club l&apos;a donné avec le lien de cette page.</p>
       </div>
       {etat.erreur ? (

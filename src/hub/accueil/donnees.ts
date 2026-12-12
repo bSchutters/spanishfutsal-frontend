@@ -1,8 +1,8 @@
-import { chargerEvenement, listerEvenements, listerPostsAFaire } from "@/hub/calendrier/donnees";
+import { chargerEvenement, listerEvenements, listerPostsAFaire, type EvenementCalendrier } from "@/hub/calendrier/donnees";
 import { listerLesDiffusions, evolution, type Diffusion } from "@/hub/direct/donnees";
 import { modulesAccessibles, peutEditer } from "@/hub/droits";
 import { compterIdeesAVoter } from "@/hub/idees/donnees";
-import { listerEffectif, listerMatchsSaison, type MatchDate } from "@/hub/joueurs/donnees";
+import { listerMatchsSaison, listerNaissances, type MatchDate } from "@/hub/joueurs/donnees";
 import { compterAPayer, compterCommandes } from "@/hub/pack/donnees";
 import type { UtilisateurSession } from "@/hub/session";
 import { anniversairesDeLaSemaine, type Anniversaire } from "./anniversaires";
@@ -15,6 +15,10 @@ import { anniversairesDeLaSemaine, type Anniversaire } from "./anniversaires";
 
 /** Jusqu'ou chercher le prochain match dans le calendrier. */
 const HORIZON_MATCH_JOURS = 90;
+
+/** « Cette semaine » : les sept jours qui viennent, et cinq lignes au plus. */
+const JOURS_A_VENIR = 7;
+const EVENEMENTS_A_VENIR = 5;
 
 /** Combien de posts de la personne l'accueil montre. */
 const MES_POSTS = 3;
@@ -29,6 +33,8 @@ export type ProchainMatch = {
   domicile: boolean;
   competition: string;
   lieu: string | null;
+  /** L'adresse de la salle, pour l'itineraire ; a defaut, son nom sert de recherche. */
+  adresse: string | null;
 };
 
 export type DernierDirect = Diffusion & {
@@ -51,6 +57,8 @@ export type Accueil = {
   };
   postsEnRetard: number;
   prochainMatch: ProchainMatch | null;
+  /** Les prochains evenements du calendrier, sur sept jours, tels que la personne les voit. */
+  aVenir: EvenementCalendrier[];
   mesPosts: PostAFaire[];
   ideesAVoter: number;
   feuillesARemplir: MatchDate[];
@@ -61,14 +69,26 @@ export type Accueil = {
   commandesAPayer: number;
 };
 
-/** Le premier match a venir du calendrier, tel que la personne le voit, ou null s'il n'y en a pas. */
-async function chargerProchainMatch(user: UtilisateurSession, maintenant: Date): Promise<ProchainMatch | null> {
-  const fin = new Date(maintenant.getTime() + HORIZON_MATCH_JOURS * 24 * 60 * 60 * 1000);
-  const evenements = await listerEvenements(user, { debut: maintenant, fin });
-  const suivant = evenements.find(
-    (e) => e.categorie === "match" && !e.annule && new Date(e.debut).getTime() >= maintenant.getTime(),
-  );
-  if (!suivant) return null;
+/**
+ * Le calendrier de l'accueil, en une seule lecture : le premier match a venir,
+ * et les evenements des sept prochains jours, tels que la personne les voit.
+ */
+async function chargerCalendrier(
+  user: UtilisateurSession,
+  maintenant: Date,
+): Promise<{ prochainMatch: ProchainMatch | null; aVenir: EvenementCalendrier[] }> {
+  const jour = 24 * 60 * 60 * 1000;
+  const fin = new Date(maintenant.getTime() + HORIZON_MATCH_JOURS * jour);
+  const evenements = (await listerEvenements(user, { debut: maintenant, fin }))
+    .filter((e) => !e.annule && new Date(e.debut).getTime() >= maintenant.getTime())
+    .sort((a, b) => a.debut.localeCompare(b.debut));
+  const limite = maintenant.getTime() + JOURS_A_VENIR * jour;
+  const aVenir = evenements.filter((e) => new Date(e.debut).getTime() <= limite).slice(0, EVENEMENTS_A_VENIR);
+  const suivant = evenements.find((e) => e.categorie === "match");
+  return { prochainMatch: suivant ? await detaillerMatch(user, suivant) : null, aVenir };
+}
+
+async function detaillerMatch(user: UtilisateurSession, suivant: EvenementCalendrier): Promise<ProchainMatch | null> {
   const detail = await chargerEvenement(user, suivant.id);
   if (!detail) return null;
   return {
@@ -79,11 +99,13 @@ async function chargerProchainMatch(user: UtilisateurSession, maintenant: Date):
     domicile: detail.match.domicile,
     competition: detail.match.competition,
     lieu: detail.lieuNom,
+    adresse: detail.lieuAdresse,
   };
 }
 
 async function chargerDernierDirect(): Promise<DernierDirect | null> {
-  const [dernier, precedent] = await listerLesDiffusions();
+  // Deux suffisent : la derniere, et la precedente pour l'ecart.
+  const [dernier, precedent] = await listerLesDiffusions(2);
   if (!dernier) return null;
   return { ...dernier, evolutionUniques: precedent ? evolution(precedent.uniques, dernier.uniques) : null };
 }
@@ -106,11 +128,11 @@ export async function chargerAccueil(user: UtilisateurSession, maintenant = new 
 
   // Les posts ne sont lus qu'une fois : ceux de la personne se trient dans la
   // liste complete, au lieu d'une seconde requete presque identique.
-  const [tousLesPosts, prochainMatch, ideesAVoter, effectif, matchs, dernierDirect, commandesRecues, commandesAPayer] = await Promise.all([
+  const [tousLesPosts, calendrier, ideesAVoter, naissances, matchs, dernierDirect, commandesRecues, commandesAPayer] = await Promise.all([
     blocs.calendrier ? listerPostsAFaire(user, false) : [],
-    blocs.calendrier ? chargerProchainMatch(user, maintenant) : null,
+    blocs.calendrier ? chargerCalendrier(user, maintenant) : { prochainMatch: null, aVenir: [] },
     blocs.calendrier ? compterIdeesAVoter(user) : 0,
-    blocs.joueurs ? listerEffectif() : [],
+    blocs.joueurs ? listerNaissances() : [],
     blocs.saisieStats ? listerMatchsSaison().then((r) => r.matchs) : [],
     blocs.direct ? chargerDernierDirect() : null,
     blocs.pack ? compterCommandes("received") : 0,
@@ -120,11 +142,12 @@ export async function chargerAccueil(user: UtilisateurSession, maintenant = new 
   return {
     blocs,
     postsEnRetard: tousLesPosts.filter((p) => p.enRetard).length,
-    prochainMatch,
+    prochainMatch: calendrier.prochainMatch,
+    aVenir: calendrier.aVenir,
     mesPosts: tousLesPosts.filter((p) => p.responsablesIds.includes(Number(user.id))).slice(0, MES_POSTS),
     ideesAVoter,
     feuillesARemplir: matchs.filter((m) => m.etat === "a_saisir" || m.etat === "a_completer"),
-    anniversaires: anniversairesDeLaSemaine(effectif, maintenant),
+    anniversaires: anniversairesDeLaSemaine(naissances, maintenant),
     dernierDirect,
     commandesRecues,
     commandesAPayer,

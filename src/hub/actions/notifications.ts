@@ -5,8 +5,10 @@ import * as z from "zod/mini";
 
 import type { Resultat } from "@/hub/actions/evenements";
 import { idsFluxAutorises } from "@/hub/droits";
+import { messageDErreur } from "@/hub/erreurs";
 import { clePubliqueVapid, envoyerAPersonne } from "@/hub/rappels/envoi";
 import { exigerAccesHub } from "@/hub/session";
+import { NOM_DU_HUB } from "@/hub/club";
 import { getPayloadClient } from "@/lib/payload";
 
 z.config({ jitless: true });
@@ -23,11 +25,7 @@ const schemaAbonnement = z.object({
   userAgent: z.optional(z.string().check(z.maxLength(500))),
 });
 
-function messageDe(erreur: unknown): string {
-  return erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string"
-    ? erreur.message
-    : "L'opération a échoué.";
-}
+const messageDe = (erreur: unknown) => messageDErreur(erreur, "L'opération a échoué.");
 
 /** La cle publique que le navigateur donne au service push pour s'abonner. */
 export async function lireClePublique(): Promise<Resultat<{ cle: string }>> {
@@ -108,7 +106,7 @@ export async function envoyerNotificationDeTest(): Promise<Resultat<{ envoyes: n
   const { user } = await exigerAccesHub();
   const payload = await getPayloadClient();
   const r = await envoyerAPersonne(payload, Number(user.id), {
-    title: "Hub UDA",
+    title: NOM_DU_HUB,
     body: "Les notifications fonctionnent sur cet appareil.",
     url: "/hub/profil",
     tag: "essai",

@@ -10,6 +10,7 @@ import { endOfDay } from "date-fns";
 
 import { LIBELLES_STATUT, type Statut } from "@/hub/calendrier/schema";
 import { enLocal, formaterHeure, FUSEAU } from "@/hub/dates";
+import { NOM_DU_CLUB, SIGLE_DU_CLUB } from "@/hub/club";
 import { estRecurrent, type Recurrence } from "@/hub/recurrence";
 
 /**
@@ -85,7 +86,7 @@ export function uidDe(evenementId: number, slugFlux: string): string {
 
 /** « Matchs UDA », « Social UDA » : le nom que le telephone affiche. */
 export function nomCalendrier(flux: FluxIcal): string {
-  return `${flux.name} UDA`;
+  return `${flux.name} ${SIGLE_DU_CLUB}`;
 }
 
 export function titreDe(ev: EvenementIcal, flux: FluxIcal): string {
@@ -183,7 +184,7 @@ export function construireIcs({
 }): string {
   const calendrier = ical({
     name: nomCalendrier(flux),
-    prodId: { company: "UD Asturiana", product: "Hub", language: "FR" },
+    prodId: { company: NOM_DU_CLUB, product: "Hub", language: "FR" },
     timezone: FUSEAU,
     ttl: 300,
   });

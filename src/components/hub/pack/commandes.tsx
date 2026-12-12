@@ -239,7 +239,7 @@ function PreparationJoma({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-between">
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-background px-5 pt-3 pb-3 sm:flex-row sm:justify-between">
           <Button type="button" variant="hubSecondary" disabled={enCours || recap.pieces === 0} onClick={passer}>
             <PackageCheck aria-hidden="true" />
             Marquer commandées
@@ -467,19 +467,22 @@ export default function Commandes({
                 <button
                   type="button"
                   onClick={() => setOuverture((o) => ({ ouvert: true, id: c.id, cle: o.cle + 1 }))}
-                  className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left focus-visible:outline-none"
+                  className="flex min-w-0 flex-1 items-center gap-x-3 gap-y-1 py-3 text-left focus-visible:outline-none max-sm:flex-wrap"
                 >
-                  <span className="w-20 shrink-0 text-xs text-muted-foreground">
+                  <span className="w-20 shrink-0 text-xs text-muted-foreground max-sm:hidden">
                     <span className="block">{formaterDateCourte(c.creeLe)}</span>
                     <span className="block">{formaterHeure(c.creeLe)}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{c.personne}</span>
+                    <span className="block text-sm font-medium break-words sm:truncate">{c.personne}</span>
+                    <span className="block text-xs text-muted-foreground sm:hidden">
+                      {formaterDateCourte(c.creeLe)} à {formaterHeure(c.creeLe)}
+                    </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {pluriel(pieces(c), "pièce")} · {c.lignes.map((l) => l.article).filter((v, i, t) => t.indexOf(v) === i).join(", ")}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right">
+                  <span className="shrink-0 text-right max-sm:flex max-sm:w-full max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:text-left">
                     <span className="block text-sm font-semibold tabular-nums">{formaterPrix(c.total)}</span>
                     <span className="block text-[11px] text-muted-foreground">
                       <PastilleStatut

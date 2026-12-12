@@ -3,13 +3,14 @@
 import { Plus, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { Etiquette } from "@/components/hub/mise-en-page";
+import { Etiquette, Vide } from "@/components/hub/mise-en-page";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { JoueurFiche } from "@/hub/joueurs/donnees";
 import { numerosEnDoublon, trierJoueurs } from "@/hub/joueurs/schema";
 import { libelleStaff, rangPoste } from "@/lib/postes";
 import { cn } from "@/lib/utils";
+import ImageOuRepli from "@/components/hub/image-ou-repli";
 import FormulaireJoueur, { type EtatFormulaireJoueur } from "./formulaire-joueur";
 
 const NUMERO_CLASSE = "font-mono text-xl font-semibold tabular-nums";
@@ -28,18 +29,20 @@ function Numero({ valeur, doublon }: { valeur: number | null; doublon: boolean }
 
 /** Les photos du site sont des detoures en hauteur : le cadrage se cale sur le haut, la ou est le visage. */
 function PhotoJoueur({ photo }: { photo: JoueurFiche["photo"] }) {
+  const silhouette = (
+    <AvatarFallback className="bg-transparent">
+      <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
+    </AvatarFallback>
+  );
   return (
     <Avatar className="border border-border bg-secondary/40">
+      {/* Une img simple plutot qu'AvatarImage : celui-ci precharge chaque
+          photo par un new Image(), sans tenir compte de loading="lazy", et
+          l'effectif entier partirait d'un coup. */}
       {photo ? (
-        // Une img simple plutot qu'AvatarImage : celui-ci precharge chaque
-        // photo par un new Image(), sans tenir compte de loading="lazy", et
-        // l'effectif entier partirait d'un coup.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.url} alt="" className="size-full object-cover object-top" loading="lazy" />
+        <ImageOuRepli src={photo.url} className="size-full object-cover object-top" loading="lazy" repli={silhouette} />
       ) : (
-        <AvatarFallback className="bg-transparent">
-          <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
-        </AvatarFallback>
+        silhouette
       )}
     </Avatar>
   );
@@ -62,11 +65,12 @@ function Groupe({
   onOuvrir: (joueur: JoueurFiche) => void;
 }) {
   if (liste.length === 0) return null;
-  const colonnes = "grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3";
+  // Le staff n'a pas de numero : pas de colonne vide devant son nom.
+  const colonnes = cn("grid items-center gap-x-3", avecNumeros ? "grid-cols-[3.5rem_minmax(0,1fr)]" : "grid-cols-1");
   return (
     <section className="rounded-lg border border-border bg-card">
       <div className={cn(colonnes, "border-b border-border px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground")}>
-        <span className="text-center">{avecNumeros ? "N°" : ""}</span>
+        {avecNumeros ? <span className="text-center">N°</span> : null}
         <span>
           {titre} <span className="normal-case tracking-normal">· {liste.length}</span>
         </span>
@@ -85,10 +89,14 @@ function Groupe({
                 !j.actif && "opacity-50",
               )}
             >
-              <span className="flex justify-center">{avecNumeros ? <Numero valeur={j.numero} doublon={j.numero !== null && j.actif && doublons.has(j.numero)} /> : null}</span>
+              {avecNumeros ? (
+                <span className="flex justify-center">
+                  <Numero valeur={j.numero} doublon={j.numero !== null && j.actif && doublons.has(j.numero)} />
+                </span>
+              ) : null}
               <span className="flex min-w-0 items-center gap-3">
                 <PhotoJoueur photo={j.photo} />
-                <span className="min-w-0 text-sm leading-tight">
+                <span className="min-w-0 flex-1 text-sm leading-tight break-words">
                   <span className="font-medium">{j.nom.toUpperCase()}</span> {j.prenom}
                 </span>
                 {j.capitaine ? <Etiquette>C</Etiquette> : null}
@@ -162,6 +170,7 @@ export default function Effectif({ joueurs: initiaux, peutEditer }: { joueurs: J
         </div>
       ) : null}
 
+      {joueurs.length === 0 ? <Vide>Aucune fiche pour le moment.</Vide> : null}
       <Groupe titre="Gardiens" liste={parCategorie.gardiens} avecNumeros {...commun} />
       <Groupe titre="Joueurs" liste={parCategorie.champ} avecNumeros {...commun} />
       <Groupe titre="Staff" liste={parCategorie.staff} avecNumeros={false} {...commun} />

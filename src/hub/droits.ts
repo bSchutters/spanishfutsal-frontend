@@ -95,6 +95,21 @@ export function idsFluxAutorises(user: unknown): Array<number | string> | null {
 }
 
 /**
+ * Parmi les flux demandes, ceux que la personne n'a pas le droit d'ajouter :
+ * ni ouverts pour elle, ni deja portes par le document. Vide pour un
+ * administrateur (`autorises` vaut null).
+ */
+export function fluxInterdits(
+  autorises: ReadonlyArray<number | string> | null,
+  demandes: ReadonlyArray<number | string>,
+  dejaPortes: ReadonlyArray<number | string> = [],
+): Array<number | string> {
+  if (autorises === null) return [];
+  const permis = new Set([...autorises, ...dejaPortes].map(String));
+  return demandes.filter((id) => !permis.has(String(id)));
+}
+
+/**
  * Le filtre Payload qui ne laisse passer que les documents rattaches a un
  * flux autorise. `true` pour l'administrateur, `false` sans acces au Hub.
  * Un membre qui a l'acces mais aucun flux recoit un filtre qui ne trouve

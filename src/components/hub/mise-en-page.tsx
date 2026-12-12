@@ -66,7 +66,8 @@ export function Ligne({ libelle, children }: { libelle: string; children: ReactN
   return (
     <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
       <dt className="text-xs font-medium text-muted-foreground sm:pt-0.5 sm:text-sm">{libelle}</dt>
-      <dd className="min-w-0 text-sm">{children}</dd>
+      {/* Une adresse e-mail de 47 caracteres n'a pas d'espace ou se couper. */}
+      <dd className="min-w-0 text-sm [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -76,7 +77,7 @@ export function LigneFiche({ titre, children }: { titre: string; children: React
   return (
     <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3">
       <span className="text-xs font-medium text-muted-foreground sm:pt-0.5 sm:text-sm">{titre}</span>
-      <div className="min-w-0 text-sm">{children}</div>
+      <div className="min-w-0 text-sm [overflow-wrap:anywhere]">{children}</div>
     </div>
   );
 }
@@ -89,6 +90,14 @@ export function Etiquette({ children, className }: { children: ReactNode; classN
     </Badge>
   );
 }
+
+/**
+ * Une ligne de liste qui se touche d'un bout a l'autre, dans un panneau :
+ * l'accueil, les matchs des stats, les diffusions. Elle etait recopiee dans
+ * chacune de ces pages.
+ */
+export const LIGNE_LIEN =
+  "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none";
 
 /** Une ligne pour dire qu'un panneau n'a rien a montrer. */
 export function Rien({ children }: { children: ReactNode }) {

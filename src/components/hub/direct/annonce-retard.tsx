@@ -4,6 +4,16 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Panneau, PastilleStatut, Rien } from "@/components/hub/mise-en-page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +38,14 @@ import {
  * choix, deux champs facultatifs, et l'apercu de la phrase exacte avant de
  * l'envoyer.
  */
+/** « 22:00 » repousse de quelques minutes, en restant dans la journee. */
+function decaler(heure: string, minutes: number): string {
+  const lu = /^(\d{1,2}):(\d{2})$/.exec(heure);
+  if (!lu) return heure;
+  const total = Math.min(23 * 60 + 59, Number(lu[1]) * 60 + Number(lu[2]) + minutes);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 export default function AnnonceRetard({
   rencontre,
   quand,
@@ -43,6 +61,7 @@ export default function AnnonceRetard({
   const [heure, setHeure] = useState(annonce?.heure ?? "");
   const [message, setMessage] = useState(annonce?.message ?? "");
   const [enCours, lancer] = useTransition();
+  const [confirmation, setConfirmation] = useState(false);
 
   if (!rencontre) {
     return (
@@ -61,7 +80,11 @@ export default function AnnonceRetard({
       const r = await annoncerLeRetard({ matchId: rencontre.id, genre, heure: avecHeure ? heure : "", message });
       if (!r.ok) return void toast.error(r.erreur);
       setEnPlace(r.donnees ?? null);
-      toast.success("Annonce enregistrée. Le site l'affiche à partir de 15 minutes avant le coup d'envoi.");
+      toast.success(
+        genre === "arrive"
+          ? "Annonce enregistrée. Le site l'affiche à partir de 15 minutes avant le coup d'envoi."
+          : "Annonce enregistrée. Le site l'affiche dès maintenant.",
+      );
     });
 
   const retirer = () =>
@@ -88,9 +111,9 @@ export default function AnnonceRetard({
           </p>
           <span className="text-xs text-muted-foreground">
             {enPlace ? (
-              <PastilleStatut couleur="#fed164" libelle="Annonce en place" />
+              <PastilleStatut couleur="var(--spanish-accent-2)" libelle="Annonce en place" />
             ) : (
-              <PastilleStatut couleur="#64748b" libelle="Aucune annonce" />
+              <PastilleStatut couleur="var(--muted-foreground)" libelle="Aucune annonce" />
             )}
           </span>
         </div>
@@ -121,6 +144,23 @@ export default function AnnonceRetard({
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="annonce-heure">Nouvelle heure</Label>
               <Input id="annonce-heure" type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="h-10" />
+              {/* Le retard en un geste : chaque toucher repousse l'heure, a
+                  partir de celle du champ ou, s'il est vide, du coup d'envoi. */}
+              <div className="flex gap-2">
+                {[10, 15].map((minutes) => (
+                  <Button
+                    key={minutes}
+                    type="button"
+                    variant="hubSecondary"
+                    size="sm"
+                    className="flex-1 tabular-nums"
+                    disabled={enCours || !rencontre}
+                    onClick={() => setHeure((avant) => decaler(avant || rencontre?.heure || "", minutes))}
+                  >
+                    +{minutes} min
+                  </Button>
+                ))}
+              </div>
             </div>
           ) : null}
           <div className="flex flex-col gap-1.5">
@@ -143,7 +183,9 @@ export default function AnnonceRetard({
         </p>
 
         <p className="text-xs text-muted-foreground">
-          Visible sur le site de 15 minutes avant le coup d&apos;envoi à 70 minutes après, sans la limite des 20 minutes.
+          {avecHeure
+            ? "Visible sur le site de 15 minutes avant le coup d'envoi à 70 minutes après, sans la limite des 20 minutes."
+            : "Visible sur le site dès l'enregistrement, jusqu'à 70 minutes après le coup d'envoi."}{" "}
           L&apos;annonce se retire seule quand la diffusion commence.
         </p>
 
@@ -153,11 +195,41 @@ export default function AnnonceRetard({
               Retirer l&apos;annonce
             </Button>
           ) : null}
-          <Button type="button" variant="hub" disabled={enCours} onClick={annoncer}>
+          {/* « Match annulé » se lit sur tout le site dès l'instant où il est
+              posé : un doigt qui glisse ne doit pas suffire. */}
+          <Button
+            type="button"
+            variant="hub"
+            disabled={enCours}
+            onClick={() => (genre === "annule" && enPlace?.genre !== "annule" ? setConfirmation(true) : annoncer())}
+          >
             {enCours ? "Enregistrement…" : enPlace ? "Mettre à jour l'annonce" : "Afficher l'annonce"}
           </Button>
         </div>
       </div>
+
+      <AlertDialog open={confirmation} onOpenChange={setConfirmation}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Annoncer le match annulé ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tous les visiteurs du site liront « {apercu} » pour {rencontre.affiche}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="hubSecondary">Revenir</AlertDialogCancel>
+            <AlertDialogAction
+              variant="hub"
+              onClick={() => {
+                setConfirmation(false);
+                annoncer();
+              }}
+            >
+              Annoncer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Panneau>
   );
 }

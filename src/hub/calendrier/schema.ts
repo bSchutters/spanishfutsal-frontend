@@ -51,19 +51,19 @@ export const JOURS = [
 
 export const schemaEvenement = z.object({
   id: z.optional(identifiant),
-  titre: z.string().check(z.trim(), z.minLength(1, "Le titre est obligatoire."), z.maxLength(200)),
+  titre: z.string().check(z.trim(), z.minLength(1, "Le titre est obligatoire."), z.maxLength(200, "200 caractères au plus.")),
   typeId: identifiant,
   debut: dateHeure,
   fin: z.union([z.literal(""), dateHeure]),
   journeeEntiere: z.boolean(),
   heureRdv: z.union([z.literal(""), dateHeure]),
-  lieuNom: z.string().check(z.maxLength(200)),
-  lieuAdresse: z.string().check(z.maxLength(300)),
+  lieuNom: z.string().check(z.maxLength(200, "200 caractères au plus.")),
+  lieuAdresse: z.string().check(z.maxLength(300, "300 caractères au plus.")),
   fluxIds: identifiants.check(z.minLength(1, "Choisissez au moins un flux.")),
   fluxPrincipalId: z.nullable(identifiant),
   responsablesIds: identifiants,
-  description: z.string().check(z.maxLength(5000)),
-  notesInternes: z.string().check(z.maxLength(5000)),
+  description: z.string().check(z.maxLength(5000, "5 000 caractères au plus.")),
+  notesInternes: z.string().check(z.maxLength(5000, "5 000 caractères au plus.")),
   annule: z.boolean(),
   pasDeRappel: z.boolean(),
   recurrence: z.object({
@@ -76,7 +76,7 @@ export const schemaEvenement = z.object({
     statut: z.enum(STATUTS),
     reseauxIds: identifiants,
     formatIds: z.array(identifiant),
-    legende: z.string().check(z.maxLength(5000)),
+    legende: z.string().check(z.maxLength(5000, "5 000 caractères au plus.")),
     lienVisuels: lienFacultatif,
     visuelIds: z.array(identifiant),
     lienPublication: lienFacultatif,
@@ -84,9 +84,9 @@ export const schemaEvenement = z.object({
     matchLieId: z.nullable(identifiant),
   }),
   match: z.object({
-    adversaire: z.string().check(z.maxLength(200)),
+    adversaire: z.string().check(z.maxLength(200, "200 caractères au plus.")),
     domicile: z.boolean(),
-    competition: z.string().check(z.maxLength(100)),
+    competition: z.string().check(z.maxLength(100, "100 caractères au plus.")),
   }),
 });
 

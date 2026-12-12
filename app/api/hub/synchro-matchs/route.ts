@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { reconcilierMatchs } from "@/hub/matchs/synchro";
+import { noterPassage } from "@/hub/taches";
 import { nettoyerVisuels } from "@/hub/visuels/menage";
 import { getPayloadClient } from "@/lib/payload";
 
@@ -31,12 +32,14 @@ async function autorise(request: NextRequest): Promise<boolean> {
 
 async function reconcilier(request: NextRequest) {
   if (!(await autorise(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const payload = await getPayloadClient();
   try {
-    const payload = await getPayloadClient();
     const bilan = await reconcilierMatchs(payload);
     const visuels = await nettoyerVisuels(payload);
+    await noterPassage(payload, "synchro-matchs", true);
     return NextResponse.json({ success: true, ...bilan, visuels });
   } catch (erreur) {
+    await noterPassage(payload, "synchro-matchs", false);
     console.error("Hub : reconciliation des matchs echouee", erreur);
     return NextResponse.json({ error: erreur instanceof Error ? erreur.message : "Unknown error" }, { status: 500 });
   }

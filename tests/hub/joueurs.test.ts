@@ -7,6 +7,8 @@ import {
   butsDuClub,
   depuisTableauxMatch,
   ecartAvecLeScore,
+  empreinteDeLaFeuille,
+  sansAuteurDepuisMatch,
   etatSaisie,
   butsManquants,
   libelleButsManquants,
@@ -114,6 +116,29 @@ describe("score et etat", () => {
     expect(etatSaisie({ score: "2 - 3", nbLignes: 4, butsManquants: 0 })).toBe("saisie");
     expect(etatSaisie({ score: "2 - 3", nbLignes: 0, butsManquants: 0 })).toBe("a_saisir");
     expect(libelleButsManquants(1)).toBe("Manque 1 but");
+  });
+
+  it("compte les buts contre son camp de l adversaire avec ceux de la feuille", () => {
+    const csc = { csc: 1, forfait: false };
+    expect(butsManquants([ligne(2, { buts: 2 })], 3, csc)).toBe(0);
+    expect(ecartAvecLeScore([ligne(2, { buts: 2 })], 3, csc)).toBeNull();
+    expect(ecartAvecLeScore([ligne(2, { buts: 3 })], 3, csc)).toBe("1 but de trop par rapport au score (3).");
+    expect(sansAuteurDepuisMatch({ own_goals: 2, forfait: null })).toEqual({ csc: 2, forfait: false });
+  });
+
+  it("ne reclame aucun auteur pour un forfait, meme sans ligne", () => {
+    const forfait = { csc: 0, forfait: true };
+    expect(butsManquants([], 5, forfait)).toBe(0);
+    expect(ecartAvecLeScore([], 5, forfait)).toBeNull();
+    expect(etatSaisie({ score: "5 - 0", nbLignes: 0, forfait: true })).toBe("saisie");
+  });
+
+  it("reconnait une feuille changee par quelqu un d autre", () => {
+    const vide = { csc: 0, forfait: false };
+    const ouverte = empreinteDeLaFeuille([ligne(2, { buts: 1 }), ligne(1)], vide);
+    expect(empreinteDeLaFeuille([ligne(1), ligne(2, { buts: 1 })], vide)).toBe(ouverte);
+    expect(empreinteDeLaFeuille([ligne(1), ligne(2, { buts: 2 })], vide)).not.toBe(ouverte);
+    expect(empreinteDeLaFeuille([ligne(1), ligne(2, { buts: 1 })], { csc: 1, forfait: false })).not.toBe(ouverte);
     expect(libelleButsManquants(2)).toBe("Manque 2 buts");
   });
 });
@@ -218,12 +243,14 @@ describe("fiche d un joueur", () => {
 
 describe("saisie d une feuille", () => {
   it("borne les compteurs", () => {
-    const base = { matchId: 1, lignes: [ligne(2, { buts: 3 })] };
+    const sansAuteur = { csc: 0, forfait: false };
+    const base = { matchId: 1, lignes: [ligne(2, { buts: 3 })], ...sansAuteur };
     expect(schemaFeuilleStats.safeParse(base).success).toBe(true);
-    expect(schemaFeuilleStats.safeParse({ matchId: 1, lignes: [ligne(2, { jaunes: 3 })] }).success).toBe(false);
-    expect(schemaFeuilleStats.safeParse({ matchId: 1, lignes: [ligne(2, { rouges: 2 })] }).success).toBe(false);
-    expect(schemaFeuilleStats.safeParse({ matchId: 1, lignes: [ligne(2, { buts: -1 })] }).success).toBe(false);
-    expect(schemaFeuilleStats.safeParse({ matchId: 0, lignes: [] }).success).toBe(false);
+    expect(schemaFeuilleStats.safeParse({ ...base, lignes: [ligne(2, { jaunes: 3 })] }).success).toBe(false);
+    expect(schemaFeuilleStats.safeParse({ ...base, lignes: [ligne(2, { rouges: 2 })] }).success).toBe(false);
+    expect(schemaFeuilleStats.safeParse({ ...base, lignes: [ligne(2, { buts: -1 })] }).success).toBe(false);
+    expect(schemaFeuilleStats.safeParse({ ...base, csc: -1 }).success).toBe(false);
+    expect(schemaFeuilleStats.safeParse({ matchId: 0, lignes: [], ...sansAuteur }).success).toBe(false);
   });
 });
 

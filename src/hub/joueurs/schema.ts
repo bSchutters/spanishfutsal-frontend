@@ -14,6 +14,8 @@ z.config({ jitless: true });
  * actions et les tests.
  */
 
+const entier = (valeur: unknown): number => (typeof valeur === "number" && Number.isFinite(valeur) ? Math.max(0, Math.trunc(valeur)) : 0);
+
 const identifiant = z.number().check(z.int(), z.positive());
 const compteur = (max: number, quoi: string) =>
   z.number().check(z.int(), z.gte(0, `${quoi} : pas de valeur négative.`), z.lte(max, `${quoi} : ${max} au plus.`));
@@ -33,7 +35,35 @@ export type LigneStats = z.infer<typeof schemaLigneStats>;
 export const schemaFeuilleStats = z.object({
   matchId: identifiant,
   lignes: z.array(schemaLigneStats).check(z.maxLength(40, "Trop de lignes.")),
+  /** Les buts marques contre son camp par l'adversaire : au score, sans auteur chez nous. */
+  csc: compteur(30, "Buts contre son camp"),
+  /** Match gagne par forfait : les buts du score ne sont a personne. */
+  forfait: z.boolean(),
+  /** L'empreinte de la feuille telle qu'elle a ete ouverte (voir empreinteDeLaFeuille). */
+  empreinte: z.optional(z.string()),
 });
+
+/** Ce que la feuille porte en plus des lignes : les buts sans auteur. */
+export type SansAuteur = { csc: number; forfait: boolean };
+
+/** Les buts sans auteur d'un match tel que la collection le stocke. */
+export function sansAuteurDepuisMatch(match: Record<string, unknown>): SansAuteur {
+  return { csc: entier(match.own_goals), forfait: match.forfait === true };
+}
+
+/**
+ * Ce qui identifie une feuille enregistree. Elle part avec la saisie et
+ * revient avec l'enregistrement : si elle ne correspond plus a ce qui est en
+ * base, quelqu'un d'autre a enregistre entre-temps, et ecrire par-dessus
+ * effacerait son travail sans prevenir. Seules les statistiques comptent : un
+ * score mis a jour par l'import LFFS ne bloque personne.
+ */
+export function empreinteDeLaFeuille(lignes: readonly LigneStats[], sansAuteur: SansAuteur): string {
+  const triees = [...lignes]
+    .sort((a, b) => a.joueurId - b.joueurId)
+    .map((l) => [l.joueurId, l.buts, l.assists, l.jaunes, l.rouges, l.cleanSheet ? 1 : 0]);
+  return JSON.stringify([triees, sansAuteur.csc, sansAuteur.forfait ? 1 : 0]);
+}
 
 export type SaisieFeuilleStats = z.infer<typeof schemaFeuilleStats>;
 
@@ -85,7 +115,6 @@ const idDeRelation = (relation: unknown): number | null => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
-const entier = (valeur: unknown): number => (typeof valeur === "number" && Number.isFinite(valeur) ? Math.max(0, Math.trunc(valeur)) : 0);
 
 /**
  * Les deux tableaux de la collection vers les lignes de la feuille, tels
@@ -113,6 +142,8 @@ export function depuisTableauxMatch(match: Record<string, unknown>): LigneStats[
   return lignes;
 }
 
+const SANS_AUTEUR_VIDE: SansAuteur = { csc: 0, forfait: false };
+
 /** Le total des buts saisis, a comparer au score du club. */
 export function butsSaisis(lignes: readonly Pick<LigneStats, "buts">[]): number {
   return lignes.reduce((total, ligne) => total + ligne.buts, 0);
@@ -121,12 +152,17 @@ export function butsSaisis(lignes: readonly Pick<LigneStats, "buts">[]): number 
 /**
  * Le message quand la feuille et le score ne racontent pas la meme chose.
  * Rien tant que le score manque : un match futur n'a pas de score. Un ecart
- * n'empeche pas d'enregistrer, un but contre son camp adverse n'a pas
- * d'auteur chez nous.
+ * n'empeche pas d'enregistrer. Les buts contre son camp de l'adversaire
+ * comptent avec ceux de la feuille, et un forfait ne se compare pas : ses
+ * buts ne sont a personne.
  */
-export function ecartAvecLeScore(lignes: readonly Pick<LigneStats, "buts">[], butsClub: number | null): string | null {
-  if (butsClub === null) return null;
-  const saisis = butsSaisis(lignes);
+export function ecartAvecLeScore(
+  lignes: readonly Pick<LigneStats, "buts">[],
+  butsClub: number | null,
+  sansAuteur: SansAuteur = SANS_AUTEUR_VIDE,
+): string | null {
+  if (butsClub === null || sansAuteur.forfait) return null;
+  const saisis = butsSaisis(lignes) + sansAuteur.csc;
   if (saisis === butsClub) return null;
   if (saisis < butsClub) {
     const manque = butsClub - saisis;
@@ -140,9 +176,13 @@ export function ecartAvecLeScore(lignes: readonly Pick<LigneStats, "buts">[], bu
  * Les buts du score qui n'ont pas encore d'auteur sur la feuille. Zero sans
  * score, et zero quand la feuille en compte autant ou plus.
  */
-export function butsManquants(lignes: readonly Pick<LigneStats, "buts">[], butsClub: number | null): number {
-  if (butsClub === null) return 0;
-  return Math.max(0, butsClub - butsSaisis(lignes));
+export function butsManquants(
+  lignes: readonly Pick<LigneStats, "buts">[],
+  butsClub: number | null,
+  sansAuteur: SansAuteur = SANS_AUTEUR_VIDE,
+): number {
+  if (butsClub === null || sansAuteur.forfait) return 0;
+  return Math.max(0, butsClub - butsSaisis(lignes) - sansAuteur.csc);
 }
 
 /** « Manque 1 but », « Manque 2 buts ». */
@@ -157,9 +197,15 @@ export type EtatSaisie = "a_saisir" | "a_completer" | "saisie" | "a_venir";
  * score est la sans aucune ligne, a completer quand la feuille est commencee
  * mais compte moins de buts que le score, saisi sinon. Un match sans score
  * mais deja passe reste « a venir » : le score arrive par l'import, la feuille
- * se remplit apres.
+ * se remplit apres. Un forfait est saisi sans aucune ligne : personne n'a joue.
  */
-export function etatSaisie(match: { score: string | null; nbLignes: number; butsManquants?: number }): EtatSaisie {
+export function etatSaisie(match: {
+  score: string | null;
+  nbLignes: number;
+  butsManquants?: number;
+  forfait?: boolean;
+}): EtatSaisie {
+  if (match.forfait) return "saisie";
   if (match.nbLignes > 0) return (match.butsManquants ?? 0) > 0 ? "a_completer" : "saisie";
   return match.score === null ? "a_venir" : "a_saisir";
 }

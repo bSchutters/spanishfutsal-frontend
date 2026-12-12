@@ -1,5 +1,6 @@
 "use client";
 
+import ImageOuRepli from "@/components/hub/image-ou-repli";
 import { Ban, Check, ChevronUp, Mail, Pencil, Phone, Plus, RotateCcw, Shirt, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -60,8 +61,7 @@ function Vignette({ photo }: { photo: Photo | null }) {
   return (
     <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
       {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.url} alt="" draggable={false} className="size-full object-contain" />
+        <ImageOuRepli src={photo.url} draggable={false} className="size-full object-contain" repli={<Shirt className="size-6 text-muted-foreground" aria-hidden="true" />} />
       ) : (
         <Shirt className="size-6 text-muted-foreground" aria-hidden="true" />
       )}
@@ -274,10 +274,10 @@ export default function FicheCommande({
               const flocageTexte = [l.numero ? `N° ${l.numero}` : "", l.nom.trim().toUpperCase()].filter(Boolean).join(" ");
               return (
                 <li key={l.cle} className={cn("rounded-lg border bg-card", ouverte ? "border-primary/60" : "border-border")}>
-                  <div className="flex items-start gap-3 p-3">
+                  <div className="flex items-start gap-3 p-3 max-sm:flex-wrap">
                     <Vignette photo={photoDe(article, l.varianteId)} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-snug font-medium">{affichee?.article ?? article?.nom ?? "Article disparu"}</p>
+                      <p className="text-sm leading-snug font-medium break-words">{affichee?.article ?? article?.nom ?? "Article disparu"}</p>
                       <p className="text-xs text-muted-foreground">
                         {[affichee?.couleur, l.taille ? `Taille ${l.taille}` : ""].filter(Boolean).join(" · ") || "Sans couleur ni taille"}
                       </p>
@@ -293,13 +293,13 @@ export default function FicheCommande({
                         {l.id === null ? <Etiquette>Ajoutée</Etiquette> : null}
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-1 max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:gap-3">
                       <p className="text-sm font-semibold tabular-nums">{affichee ? formaterPrix(totalDes([{ prixUnitaire: affichee.prixUnitaire, quantite: l.quantite }])) : "?"}</p>
                       <p className="text-xs text-muted-foreground tabular-nums">
                         {l.quantite} × {affichee ? formaterPrix(affichee.prixUnitaire) : "?"}
                       </p>
                       {peutEditer ? (
-                        <div className="mt-1 flex gap-1">
+                        <div className="mt-1 flex gap-1 max-sm:ms-auto max-sm:mt-0">
                           {article ? (
                             <Button
                               type="button"
@@ -372,6 +372,8 @@ export default function FicheCommande({
                         <Input
                           aria-label="Quantité"
                           type="number"
+                          inputMode="numeric"
+                          enterKeyHint="done"
                           min={1}
                           max={20}
                           value={l.quantite}
@@ -383,12 +385,13 @@ export default function FicheCommande({
                           <Input
                             aria-label="Numéro floqué"
                             inputMode="numeric"
+                            enterKeyHint="done"
                             placeholder="N°"
                             maxLength={2}
                             value={l.numero}
                             onChange={(e) => changer(l.cle, { numero: e.target.value.replace(/\D/g, "") })}
                           />
-                          <Input aria-label="Nom floqué" placeholder="Nom au dos" maxLength={15} value={l.nom} onChange={(e) => changer(l.cle, { nom: e.target.value.toUpperCase() })} />
+                          <Input aria-label="Nom floqué" placeholder="Nom au dos" maxLength={15} autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" value={l.nom} onChange={(e) => changer(l.cle, { nom: e.target.value.toUpperCase() })} />
                         </div>
                       ) : null}
                     </div>
@@ -477,7 +480,7 @@ export default function FicheCommande({
       </div>
 
       {peutEditer ? (
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-3">
           {modifiee ? <span className="me-auto text-xs text-muted-foreground">Modifications non enregistrées</span> : null}
           <Button type="button" variant="hubSecondary" onClick={onFermer} disabled={enCours}>
             Fermer

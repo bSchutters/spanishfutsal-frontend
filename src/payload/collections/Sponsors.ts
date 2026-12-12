@@ -43,6 +43,8 @@ export const Sponsors: CollectionConfig = {
       name: 'name',
       type: 'text',
       required: true,
+      // Garde-fou contre un texte colle par erreur, large pour tout vrai nom.
+      maxLength: 120,
       label: 'Nom du sponsor',
     },
     {
@@ -79,6 +81,7 @@ export const Sponsors: CollectionConfig = {
     {
       name: 'sector',
       type: 'text',
+      maxLength: 80,
       label: "Secteur d'activite",
       admin: {
         description: 'Affiche comme etiquette sur la fiche. Par exemple : restauration, batiment, assurance.',
@@ -87,6 +90,7 @@ export const Sponsors: CollectionConfig = {
     {
       name: 'description',
       type: 'textarea',
+      maxLength: 1000,
       label: 'Description',
       admin: {
         description: 'Quelques lignes de presentation, affichees sous le logo.',

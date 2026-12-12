@@ -57,14 +57,14 @@ function convertir(fiche: FicheBrute): Diffusion {
  * bout en bout, il n'a rien a faire dans l'audience du club. Un rapport dont la
  * rencontre a disparu passe, faute de savoir ce qu'il etait.
  */
-export async function listerLesDiffusions(): Promise<Diffusion[]> {
+export async function listerLesDiffusions(combien = 200): Promise<Diffusion[]> {
   const payload = await getPayloadClient();
 
   const { docs } = await payload.find({
     collection: "live-reports",
     where: { "match.essai": { not_equals: true } },
     sort: "-debut",
-    limit: 200,
+    limit: combien,
     pagination: false,
     depth: 0,
     overrideAccess: true,

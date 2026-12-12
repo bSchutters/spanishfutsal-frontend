@@ -6,14 +6,13 @@ import { genererJetonLien, jetonInitial } from "./acces";
 import { montantPourJoma, type CommandeJoma } from "./calculs";
 import { ajoutsDe, articleDe, commandeDe, commandeJomaDe, personnesPack, retiresDe, wherePaiement } from "./conversions";
 import type { Article, Commande, FiltrePaiement, PersonnesPack, ReglagesPack, StatutCommande } from "./schema";
+import { lesDocs, unDoc } from "@/hub/source";
 
 /**
  * La lecture des donnees du Pack, en systeme : chaque page qui s'en sert a
  * deja verifie le droit sur le module, ou, pour la page des joueurs, le lien
  * et le mot de passe. Un composant client n'importe jamais ce fichier.
  */
-
-type Doc = Record<string, unknown> & { id: number | string };
 
 /** La remise generale du club, en pourcentage. */
 async function remiseGenerale(client: Payload): Promise<number> {
@@ -34,7 +33,7 @@ export async function listerArticles(options: { actifsSeulement: boolean }, payl
     }),
     remiseGenerale(client),
   ]);
-  const articles = (docs as Doc[]).map((doc) => articleDe(doc, remise));
+  const articles = lesDocs(docs).map((doc) => articleDe(doc, remise));
   return articles.sort(
     (a, b) => Number(b.actif) - Number(a.actif) || a.ordre - b.ordre || a.nom.localeCompare(b.nom, "fr"),
   );
@@ -44,7 +43,7 @@ export async function chargerArticle(id: number, payload?: Payload): Promise<Art
   const client = payload ?? (await getPayloadClient());
   try {
     const [doc, remise] = await Promise.all([client.findByID({ collection: "pack-articles", id, depth: 1 }), remiseGenerale(client)]);
-    return articleDe(doc as Doc, remise);
+    return articleDe(unDoc(doc), remise);
   } catch {
     return null;
   }
@@ -93,7 +92,7 @@ export async function listerCommandes(
   const conditions = [statut ? { status: { equals: statut } } : null, wherePaiement(paiement)].filter((c): c is Where => c !== null);
   const where: Where | undefined = conditions.length === 0 ? undefined : conditions.length === 1 ? conditions[0] : { and: conditions };
   const { docs } = await client.find({ collection: "pack-orders", where, sort: "-createdAt", limit: 1000, depth: 1 });
-  return (docs as Doc[]).map(commandeDe);
+  return lesDocs(docs).map(commandeDe);
 }
 
 /** Le nombre de commandes d'un statut, sans les charger. */
@@ -124,20 +123,20 @@ export async function montantACommander(payload?: Payload): Promise<number> {
     pagination: false,
     depth: 0,
   });
-  return montantPourJoma((docs as Doc[]).map(commandeDe), new Set());
+  return montantPourJoma(lesDocs(docs).map(commandeDe), new Set());
 }
 
 /** Les commandes passees chez Joma, gardees telles quelles, la plus recente en tete. */
 export async function listerCommandesJoma(payload?: Payload): Promise<CommandeJoma[]> {
   const client = payload ?? (await getPayloadClient());
   const { docs } = await client.find({ collection: "pack-joma-orders", sort: "-createdAt", limit: 200, depth: 0 });
-  return (docs as Doc[]).map(commandeJomaDe);
+  return lesDocs(docs).map(commandeJomaDe);
 }
 
 export async function chargerCommandeJoma(id: number, payload?: Payload): Promise<CommandeJoma | null> {
   const client = payload ?? (await getPayloadClient());
   try {
-    return commandeJomaDe((await client.findByID({ collection: "pack-joma-orders", id, depth: 0 })) as Doc);
+    return commandeJomaDe(unDoc(await client.findByID({ collection: "pack-joma-orders", id, depth: 0 })));
   } catch {
     return null;
   }
@@ -158,7 +157,7 @@ export async function chargerCommandes(ids: readonly number[], payload?: Payload
     depth: 1,
     ...(req ? { req } : {}),
   });
-  return (docs as Doc[]).map(commandeDe);
+  return lesDocs(docs).map(commandeDe);
 }
 
 export async function chargerCommande(id: number, payload?: Payload): Promise<Commande | null> {
@@ -177,7 +176,7 @@ export async function listerEffectifActif(payload?: Payload): Promise<PersonneEf
     limit: 500,
     depth: 0,
   });
-  return (docs as Doc[])
+  return lesDocs(docs)
     .map((d) => ({
       id: Number(d.id),
       prenom: String(d.prenom ?? "").trim(),

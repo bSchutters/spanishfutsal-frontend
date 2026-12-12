@@ -56,8 +56,8 @@ function Chiffre({
         <p
           className={
             ecart >= 0
-              ? "mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-              : "mt-1 text-xs font-medium text-red-600 dark:text-red-400"
+              ? "mt-1 text-xs font-medium text-[color:var(--hub-positif)]"
+              : "mt-1 text-xs font-medium text-destructive"
           }
         >
           {ecart >= 0 ? "+" : ""}
@@ -161,6 +161,13 @@ export default async function PageDiffusion({
         }
       />
 
+      {/* Sur telephone l'en-tete de page ne montre que ses actions : sans ce
+          rappel, rien ne disait de quel match on lisait les chiffres. */}
+      <div className="md:hidden">
+        <p className="text-base font-semibold break-words">{diffusion.affiche}</p>
+        {quand ? <p className="mt-0.5 text-sm text-muted-foreground">{quand}</p> : null}
+      </div>
+
       <Panneau titre="L'essentiel">
         <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
           <Chiffre
@@ -168,7 +175,7 @@ export default async function PageDiffusion({
             libelle="En même temps"
             precision={
               typeof detail.minutePointe === "number"
-                ? `au plus fort, ${detail.minutePointe + 1}e minute`
+                ? `au plus fort, ${detail.minutePointe + 1}${detail.minutePointe === 0 ? "re" : "e"} minute`
                 : undefined
             }
             ecart={avant ? evolution(avant.pointe, diffusion.pointe) : null}

@@ -38,6 +38,11 @@ html.hub {
   --sidebar-border: rgb(255 255 255 / 0.08);
   --sidebar-ring: var(--spanish-accent);
   --radius: 0.5rem;
+
+  /* Les deux teintes de sens du Hub, hors palette shadcn : ce qui va bien,
+     ce qui demande un regard. Le rouge est --destructive. */
+  --hub-positif: #7bd389;
+  --hub-attention: #f2c14e;
 }
 
 /*
@@ -119,9 +124,52 @@ html.hub :is(button, [role="button"], nav a) {
   -webkit-touch-callout: none;
 }
 
+/* Le jour choisi dans le calendrier du telephone. */
+html.hub .jour-choisi {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
 @media (pointer: coarse) {
   html.hub :is(a, button):not([data-slot="button"]):active {
     opacity: 0.7;
+  }
+
+  /* Au doigt, un controle fait 44 px : la taille sous laquelle on rate sa
+     cible une fois sur deux. Les boutons du Hub en font 28 a 36, dessines
+     pour une souris, et le restent a la souris. Seule la hauteur minimale
+     change : le texte, les marges et la largeur d'un bouton a libelle ne
+     bougent pas. Le calendrier a ses propres boutons (voir plus bas). */
+  html.hub
+    :is(
+      [data-slot="button"],
+      [data-slot="select-trigger"],
+      [data-slot="tabs-trigger"],
+      [data-slot="toggle"],
+      [data-slot="toggle-group-item"],
+      [data-slot="dialog-close"],
+      [data-slot="dropdown-menu-item"],
+      [data-slot="select-item"]
+    ) {
+    min-height: 2.75rem;
+  }
+
+  /* La barre d'onglets fait 36 px de haut : elle grandit avec ses onglets,
+     sinon l'onglet actif depasse de son fond en haut et en bas. */
+  html.hub [data-slot="tabs-list"] {
+    height: auto;
+  }
+
+  /* Un bouton sans libelle, une icone seule ou une croix, est carre. */
+  html.hub :is([data-slot="button"], [data-slot="dialog-close"]):not(:has(> :not(svg, .sr-only))) {
+    min-width: 2.75rem;
+  }
+
+  /* Les boutons ecrits a la main : plus et moins d'un compteur, croix d'une
+     etiquette. */
+  html.hub main button:not([data-slot], [class*="fc-"]) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
   }
 }
 
@@ -158,6 +206,9 @@ html.hub [data-slot="form-item"] {
    loin des bords pour que l'app installee ne les glisse pas sous la barre
    d'etat ou le Dynamic Island (centree, la marge en haut vaut celle du bas). */
 html.hub .fenetre-hub {
+  /* En bout de liste, le defilement s'arrete dans la fenetre au lieu
+     d'entrainer la page derriere. */
+  overscroll-behavior: contain;
   max-height: calc(100dvh - 2rem - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
 }
 

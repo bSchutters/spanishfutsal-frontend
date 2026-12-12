@@ -8,6 +8,7 @@ import { chargerIdee, type IdeeDetail } from "@/hub/idees/donnees";
 import { appliquerVote, STATUTS_IDEE, schemaIdee } from "@/hub/idees/schema";
 import { exigerModule } from "@/hub/session";
 import { texteVersLexical } from "@/hub/texte";
+import { messageDErreur as messageDe } from "@/hub/erreurs";
 import { getPayloadClient } from "@/lib/payload";
 
 z.config({ jitless: true });
@@ -25,12 +26,6 @@ function rafraichir() {
   revalidatePath("/hub/idees");
 }
 
-function messageDe(erreur: unknown): string {
-  if (erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string") {
-    return erreur.message;
-  }
-  return "L'enregistrement a échoué.";
-}
 
 const INTROUVABLE = "Cette idée n'existe pas, ou ne vous est pas ouverte.";
 
@@ -90,6 +85,11 @@ export async function changerStatutIdee(saisie: unknown): Promise<Resultat> {
  * Le vote, pour ou contre, bascule ; voter d'un cote retire l'autre. Ouvert
  * des la lecture : l'ecriture se fait en systeme, sur une idee que la
  * personne peut lire.
+ *
+ * Deux votes dans la meme seconde sur la meme idee : le second ecrit la liste
+ * qu'il a lue, et le premier se perd. Accepte pour un comite de sept
+ * personnes ; l'eviter demanderait un verrou sur la ligne, que Payload
+ * n'expose pas.
  */
 export async function voterIdee(saisie: unknown): Promise<Resultat<{ pour: number; contre: number }>> {
   const { user } = await exigerModule("calendar");
