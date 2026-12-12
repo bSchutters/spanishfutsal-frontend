@@ -101,6 +101,26 @@ export const Users: CollectionConfig = {
    * champ devenait verrouille pour lui, sans plus personne pour le corriger.
    */
   hooks: {
+    beforeOperation: [
+      // Une session ne suffit pas pour changer le mot de passe ou l'adresse :
+      // un appareil laisse ouvert ou un cookie vole prenait le compte. Le
+      // profil du Hub demande le mot de passe actuel puis le signale ici ;
+      // un administrateur garde la main sur tous les comptes.
+      ({ args, operation, overrideAccess, req, context }) => {
+        if (operation !== 'update' || overrideAccess || !req.user || req.user.role === 'admin') return args
+        const data = (args.data ?? {}) as { password?: unknown; email?: unknown }
+        const changeLeMotDePasse = typeof data.password === 'string' && data.password.length > 0
+        const changeLAdresse =
+          typeof data.email === 'string' && data.email.trim().toLowerCase() !== String(req.user.email ?? '').toLowerCase()
+        if ((changeLeMotDePasse && context?.motDePasseVerifie !== true) || changeLAdresse) {
+          throw new APIError(
+            "Le mot de passe se change depuis le profil du Hub, avec le mot de passe actuel. L'adresse se change aupres d'un administrateur.",
+            403,
+          )
+        }
+        return args
+      },
+    ],
     beforeChange: [
       async ({ data, req, originalDoc, operation }) => {
         if (operation !== 'update' || !originalDoc) return data

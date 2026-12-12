@@ -57,6 +57,8 @@ export async function changerMotDePasse(_etat: EtatMotDePasse, formData: FormDat
       depth: 0,
       overrideAccess: false,
       user,
+      // Le mot de passe actuel vient d'etre verifie : la collection refuse ce changement sans ce signal.
+      context: { motDePasseVerifie: true },
     });
   } catch {
     return { erreur: "Le changement a échoué. Réessayez." };
