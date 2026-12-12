@@ -53,5 +53,7 @@ export async function limiteAtteinte(payload: Payload, cle: string, { max }: Lim
 export async function adresseIp(): Promise<string> {
   const entetes = await headers();
   const sure = entetes.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || entetes.get("x-real-ip")?.trim();
-  return sure || entetes.get("x-forwarded-for")?.split(",")[0]?.trim() || "inconnue";
+  const adresse = sure || entetes.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+  // Une adresse IP, rien d'autre : cette valeur devient une cle en base.
+  return /^[0-9a-fA-F:.]{2,45}$/.test(adresse) ? adresse : "inconnue";
 }

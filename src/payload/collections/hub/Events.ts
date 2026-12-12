@@ -1,6 +1,6 @@
 import { Forbidden, type CollectionConfig } from 'payload'
 
-import { editionModule, editionModuleParFlux, estAdmin, fluxInterdits, idsFluxAutorises, lectureModuleParFlux } from '@/hub/droits'
+import { champAdmin, editionModule, editionModuleParFlux, estAdmin, fluxInterdits, idsFluxAutorises, lectureModuleParFlux } from '@/hub/droits'
 import { adminHub, dateEtHeure } from './partage'
 
 export const STATUTS_POST = [
@@ -90,7 +90,8 @@ export const Events: CollectionConfig = {
         return data
       },
       ({ data, req, operation, originalDoc }) => {
-        if (operation === 'create' && req.user && !data.created_by) {
+        // L'auteur vient de la session : un membre ne signe pas pour un autre.
+        if (operation === 'create' && req.user && (!data.created_by || !estAdmin(req.user))) {
           data.created_by = req.user.id
         }
         // Un membre n'ecrit que dans ses flux, ou dans ceux que l'evenement
@@ -443,6 +444,7 @@ export const Events: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       label: 'Cree par',
+      access: { update: champAdmin },
       admin: { position: 'sidebar', readOnly: true },
     },
   ],
