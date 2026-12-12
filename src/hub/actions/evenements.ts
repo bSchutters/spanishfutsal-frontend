@@ -73,6 +73,11 @@ export async function enregistrerEvenement(saisie: unknown): Promise<Resultat<Ev
 
   const existant = s.id ? await chargerEvenement(user, s.id) : null;
   if (s.id && !existant) return { ok: false, erreur: "Cet événement n'existe pas, ou ne vous est pas ouvert." };
+  // Un match venu de la LFFS reste un match : changer son type ouvrait ses
+  // champs synchronises a la saisie.
+  if (existant?.verrouille && categorie !== "match") {
+    return { ok: false, erreur: "Ce match vient de la LFFS, son type ne se change pas." };
+  }
 
   // Un membre n'ecrit que dans ses flux. Ceux que l'evenement porte deja
   // restent en place meme s'il ne les voit pas : les retirer a son insu

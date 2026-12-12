@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Une photo ne depasse pas ce poids avant conversion. */
 const POIDS_MAX = 15 * 1024 * 1024;
+const PHOTOS_ACCEPTEES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/heic", "image/heif"]);
 
 /**
  * Le depot d'une photo depuis le Hub : celle d'un joueur dans sa fiche, ou
@@ -34,7 +35,8 @@ export async function POST(request: NextRequest) {
   if (!(fichier instanceof File) || fichier.size === 0) {
     return NextResponse.json({ erreur: "Aucun fichier." }, { status: 400 });
   }
-  if (!fichier.type.startsWith("image/")) {
+  // Une photo, donc une image matricielle : un SVG peut porter du script.
+  if (!PHOTOS_ACCEPTEES.has(fichier.type)) {
     return NextResponse.json({ erreur: "Une image, pas autre chose." }, { status: 415 });
   }
   if (fichier.size > POIDS_MAX) {

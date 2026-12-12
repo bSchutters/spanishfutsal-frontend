@@ -4,7 +4,8 @@ import { LockedAuth } from "payload";
 
 import { LIMITE_CONNEXION, verifierLimite } from "@/hub/limiteur";
 import { schemaChangementMotDePasse } from "@/hub/profil/mot-de-passe";
-import { exigerAccesHub } from "@/hub/session";
+import { exigerAccesHub, sessionEnCours } from "@/hub/session";
+import { fermerSessions } from "@/hub/sessions";
 import { getPayloadClient } from "@/lib/payload";
 
 export type EtatMotDePasse = {
@@ -14,8 +15,8 @@ export type EtatMotDePasse = {
 
 /**
  * Le changement de mot de passe, par la personne elle-meme, depuis son
- * profil. La session en cours reste ouverte, et celles des autres appareils
- * aussi : Payload ne les ferme pas quand le mot de passe change.
+ * profil. La session en cours reste ouverte ; celles des autres appareils
+ * sont fermees, ce que Payload ne fait pas de lui-meme.
  */
 export async function changerMotDePasse(_etat: EtatMotDePasse, formData: FormData): Promise<EtatMotDePasse> {
   const { user } = await exigerAccesHub();
@@ -60,6 +61,10 @@ export async function changerMotDePasse(_etat: EtatMotDePasse, formData: FormDat
   } catch {
     return { erreur: "Le changement a échoué. Réessayez." };
   }
+  // Les autres appareils repassent par la connexion, avec le nouveau mot de passe.
+  await fermerSessions(payload, user.id, await sessionEnCours()).catch((erreur) =>
+    console.error("Hub : fermeture des autres sessions echouee", erreur),
+  );
 
   return { change: true };
 }

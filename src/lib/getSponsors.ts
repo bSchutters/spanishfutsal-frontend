@@ -41,8 +41,10 @@ export type Sponsor = {
  * et son prechargement remplissait la console d'une erreur 404.
  */
 function externalUrl(value: string): string {
-  // Deja un schema explicite : https:, http:, mailto:, tel:...
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  // Deja un schema explicite. Seuls ceux d'un lien ordinaire passent : un
+  // `javascript:` saisi dans l'admin s'executerait chez le visiteur.
+  if (/^(https?|mailto|tel):/i.test(value)) return value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^[^/:]+:\d/.test(value)) return "#";
   if (value.startsWith("//")) return `https:${value}`;
   return `https://${value}`;
 }

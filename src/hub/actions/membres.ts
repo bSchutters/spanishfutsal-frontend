@@ -10,6 +10,7 @@ import { chargerMembre, type Membre } from "@/hub/membres/donnees";
 import { nettoyerSelonAcces, schemaDroitsMembre, schemaNouveauMembre, versLignesModules } from "@/hub/membres/schema";
 import { estSuperAdmin } from "@/hub/droits";
 import { exigerAdmin } from "@/hub/session";
+import { fermerSessions } from "@/hub/sessions";
 import { messageDErreur as messageDe } from "@/hub/erreurs";
 import { getPayloadClient } from "@/lib/payload";
 
@@ -100,6 +101,9 @@ export async function nouveauMotDePasseMembre(id: unknown): Promise<Resultat<{ m
   } catch (erreur) {
     return { ok: false, erreur: messageDe(erreur) };
   }
+  // Un mot de passe refait ferme toutes les sessions du compte : c'est ce
+  // qu'on attend apres une perte ou un vol.
+  await fermerSessions(payload, id).catch((erreur) => console.error("Hub : fermeture des sessions echouee", erreur));
   return { ok: true, donnees: { membre: existant, motDePasse } };
 }
 

@@ -1,3 +1,4 @@
+import { jsonPourScript } from "@/lib/jsonPourScript";
 import { LOGO_URL, SITE_URL } from "@/lib/site";
 
 export default function SchemaMarkup() {
@@ -36,7 +37,7 @@ export default function SchemaMarkup() {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+      dangerouslySetInnerHTML={{ __html: jsonPourScript(organizationSchema) }}
     />
   );
 }

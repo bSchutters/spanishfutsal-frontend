@@ -39,6 +39,19 @@ function expirationDuJeton(token: string | undefined): number | null {
   }
 }
 
+/** L'identifiant de la session en cours, lu dans le jeton que Payload a deja verifie. */
+export async function sessionEnCours(): Promise<string | null> {
+  const payload = await getPayloadClient();
+  const token = parseCookies(await headers()).get(`${payload.config.cookiePrefix}-token`);
+  if (!token) return null;
+  try {
+    const json = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { sid?: unknown };
+    return typeof json.sid === "string" ? json.sid : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Une seule lecture par requete, quel que soit le nombre de composants qui la demandent. */
 export const lireSession = cache(async (): Promise<SessionHub | null> => {
   const entetes = await headers();

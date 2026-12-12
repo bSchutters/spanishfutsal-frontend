@@ -25,7 +25,7 @@ export type References = {
   flux: Array<Reference & { slug: string; couleur: string | null }>;
   reseaux: Reference[];
   formats: Reference[];
-  responsables: Array<Reference & { email: string; prenom: string }>;
+  responsables: Array<Reference & { prenom: string }>;
   reglages: {
     dureeMatchMinutes: number;
     dureeEntrainementMinutes: number;
@@ -174,8 +174,8 @@ export async function chargerReferences(user: Utilisateur): Promise<References> 
     responsables: responsables.docs.map((u) => ({
       id: Number(u.id),
       nom: nomDe(u as { first_name?: string | null; last_name?: string | null; email?: string | null }),
+      // L'adresse sert de repli pour le nom, cote serveur : elle ne part pas vers les ecrans.
       prenom: String(u.first_name ?? "").trim() || String(u.email ?? "").split("@")[0],
-      email: String(u.email ?? ""),
     })),
     reglages: {
       dureeMatchMinutes: Number(reglages?.match_duration_minutes ?? 75),

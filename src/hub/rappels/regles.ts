@@ -135,15 +135,18 @@ export function destinataireDepuisUtilisateur(
   doc: Record<string, unknown> & { id: number | string },
   abonnements: number,
 ): DestinatairePotentiel {
-  const hub = (doc.hub ?? {}) as { access?: boolean; push_enabled?: boolean; notified_feeds?: unknown };
+  const hub = (doc.hub ?? {}) as { access?: boolean; push_enabled?: boolean; feeds?: unknown; notified_feeds?: unknown };
   const admin = doc.role === "admin";
+  const ids = (liste: unknown) =>
+    Array.isArray(liste) ? liste.map((f) => Number(idDe(f as never))).filter((n) => !Number.isNaN(n)) : [];
+  // Un membre regle lui-meme ses flux notifies : seuls comptent ceux qu'il a
+  // le droit de voir. Sans ce tri, il recevait les rappels d'un flux ferme.
+  const autorises = admin ? null : new Set(ids(hub.feeds));
   return {
     id: Number(doc.id),
     accesHub: admin || hub.access === true,
     pushActif: hub.push_enabled === true,
-    fluxNotifiesIds: Array.isArray(hub.notified_feeds)
-      ? hub.notified_feeds.map((f) => Number(idDe(f as never))).filter((n) => !Number.isNaN(n))
-      : [],
+    fluxNotifiesIds: ids(hub.notified_feeds).filter((id) => autorises === null || autorises.has(id)),
     abonnements,
   };
 }

@@ -1,6 +1,7 @@
 import type { Payload } from "payload";
 import webPush, { WebPushError, type PushSubscription } from "web-push";
 
+import { estAdressePush } from "@/hub/rappels/adresse-push";
 import { occurrences, type Recurrence } from "@/hub/recurrence";
 import {
   dansLaFenetre,
@@ -54,6 +55,8 @@ export async function envoyerA(
   message: MessagePush,
 ): Promise<{ ok: true } | { ok: false; erreur: string; retire: boolean }> {
   if (!configurerWebPush()) return { ok: false, erreur: "Cles VAPID absentes", retire: false };
+  // Une adresse qui n'est pas celle d'un service push n'est jamais appelee.
+  if (!estAdressePush(abonnement.endpoint)) return { ok: false, erreur: "Adresse refusee", retire: false };
   const cible: PushSubscription = { endpoint: abonnement.endpoint, keys: abonnement.keys };
   try {
     await webPush.sendNotification(cible, JSON.stringify(message), { TTL: 60 * 60, urgency: "high" });
