@@ -14,7 +14,7 @@ import * as z from "zod/mini";
 
 import { getPayloadClient } from "@/lib/payload";
 import { aAccesHub } from "@/hub/droits";
-import { adresseIp, LIMITE_CONNEXION, verifierLimite } from "@/hub/limiteur";
+import { adresseIp, LIMITE_CONNEXION, limiteAtteinte, verifierLimite } from "@/hub/limiteur";
 
 z.config({ jitless: true });
 
@@ -46,17 +46,21 @@ export async function seConnecter(_etat: EtatConnexion | undefined, formData: Fo
   const { email, password } = saisie.data;
   const payload = await getPayloadClient();
 
-  const limite = await verifierLimite(payload, `hub:connexion:${await adresseIp()}`, LIMITE_CONNEXION);
-  if (!limite.ok) {
+  // Seuls les echecs comptent : dix connexions reussies depuis la meme
+  // adresse, un vestiaire sur le meme wifi, ne doivent bloquer personne.
+  const cleLimite = `hub:connexion:${await adresseIp()}`;
+  if (await limiteAtteinte(payload, cleLimite, LIMITE_CONNEXION)) {
     return { erreur: "Trop de tentatives. Réessayez dans un quart d'heure.", email };
   }
+  const echec = async (): Promise<EtatConnexion> => {
+    await verifierLimite(payload, cleLimite, LIMITE_CONNEXION);
+    return { erreur: "Adresse e-mail ou mot de passe incorrect.", email };
+  };
 
   let token: string | undefined;
   try {
     const resultat = await payload.login({ collection: "users", data: { email, password } });
-    if (!resultat.token || !resultat.user) {
-      return { erreur: "Adresse e-mail ou mot de passe incorrect.", email };
-    }
+    if (!resultat.token || !resultat.user) return echec();
     if (!aAccesHub(resultat.user)) {
       return { erreur: "Ce compte n'a pas accès au Hub. Demandez à un administrateur de l'ouvrir.", email };
     }
@@ -65,7 +69,7 @@ export async function seConnecter(_etat: EtatConnexion | undefined, formData: Fo
     if (erreur instanceof LockedAuth) {
       return { erreur: "Compte verrouillé après trop d'échecs. Réessayez dans dix minutes.", email };
     }
-    return { erreur: "Adresse e-mail ou mot de passe incorrect.", email };
+    return echec();
   }
 
   const cookie = generatePayloadCookie({

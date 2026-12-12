@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import type { SaisonPublique } from "@/lib/getSeasons";
 import { useSeasonStore } from "@/store/useSeasonStore";
 import {
   Select,
@@ -14,20 +15,26 @@ type SeasonSelectorProps = {
   onSeasonChange: (seasonId: number | null) => void;
   /** Ressource a precharger a l'ouverture de la liste : "rankings" ou "matches". */
   prefetch?: "rankings" | "matches";
+  /** Les saisons lues par le serveur : le selecteur s'affiche sans attendre. */
+  saisons?: SaisonPublique[];
 };
 
 export default function SeasonSelector({
   onSeasonChange,
   prefetch,
+  saisons,
 }: SeasonSelectorProps) {
-  const { seasons, fetchSeasons, selectedSeasonId, setSelectedSeason } =
+  const { seasons: chargees, fetchSeasons, selectedSeasonId, setSelectedSeason } =
     useSeasonStore();
+  // Tant que le magasin est vide, la liste du serveur fait foi : le premier
+  // rendu a deja le selecteur, sans requete ni decalage.
+  const seasons = chargees.length > 0 ? chargees : (saisons ?? []);
 
   useEffect(() => {
-    if (seasons.length === 0) {
-      fetchSeasons();
-    }
-  }, [seasons.length, fetchSeasons]);
+    if (chargees.length > 0) return;
+    if (saisons && saisons.length > 0) useSeasonStore.setState({ seasons: saisons });
+    else fetchSeasons();
+  }, [chargees.length, saisons, fetchSeasons]);
 
   if (seasons.length <= 1) return null;
 

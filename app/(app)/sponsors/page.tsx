@@ -1,33 +1,23 @@
 import { Globe, Mail, Music2 } from "lucide-react";
-import { Metadata } from "next";
 import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Facebook, Instagram, Linkedin, Twitter, Youtube } from "@/components/icons/marques";
 import { cn } from "@/lib/utils";
-import { OG_IMAGE, SITE_URL } from "@/lib/site";
+import { metadataDePage } from "@/lib/metadataDePage";
 import {
   getSponsors,
   type Sponsor,
   type SponsorPlatform,
 } from "@/lib/getSponsors";
 
-export const metadata: Metadata = {
+export const metadata = metadataDePage({
   title: "Sponsors | UD Asturiana - Nos partenaires",
   description:
     "Découvrez les entreprises qui soutiennent UD Asturiana, club de futsal bruxellois. Merci à nos sponsors et partenaires.",
-  openGraph: {
-    title: "Sponsors | UD Asturiana - Nos partenaires",
-    description:
-      "Découvrez les entreprises qui soutiennent UD Asturiana, club de futsal bruxellois.",
-    url: `${SITE_URL}/sponsors`,
-    images: [OG_IMAGE],
-  },
-  alternates: {
-    canonical: `${SITE_URL}/sponsors`,
-  },
-};
+  path: "/sponsors",
+});
 
 const PLATFORM_META: Record<
   SponsorPlatform,
@@ -135,7 +125,9 @@ function SponsorCard({
         </div>
 
         {sponsor.description && (
-          <p className="text-sm leading-relaxed text-pretty text-white/65">
+          // Cinq lignes au plus : une description tres longue etirait toute
+          // la rangee de cartes.
+          <p className="line-clamp-5 text-sm leading-relaxed text-pretty text-white/65">
             {sponsor.description}
           </p>
         )}
@@ -188,7 +180,7 @@ export default async function Sponsors() {
 
       {/* `my-30` est l'espacement retenu par les autres pages pour degager la
           barre de navigation, qui est en position fixe. */}
-      <div className="my-30 container relative mx-auto px-6 md:px-0">
+      <div className="my-30 container relative mx-auto px-6">
         {/* `div` et non `header` : un `header` de premier niveau creerait un
             second landmark `banner` a cote de celui de la navigation. */}
         {/* Pas d'animation d'entree sur ce bloc : il est dans le premier ecran
@@ -252,7 +244,7 @@ export default async function Sponsors() {
               Aucun sponsor pour le moment. La place est libre.
             </p>
             <Button asChild size="lg">
-              <Link href="/contact">Devenir le premier</Link>
+              <Link href="/contact?sujet=Sponsoring">Devenir le premier</Link>
             </Button>
           </div>
         )}
@@ -281,7 +273,7 @@ export default async function Sponsors() {
               size="lg"
               className="shrink-0"
             >
-              <Link href="/contact">Devenir sponsor</Link>
+              <Link href="/contact?sujet=Sponsoring">Devenir sponsor</Link>
             </Button>
           </div>
         </section>

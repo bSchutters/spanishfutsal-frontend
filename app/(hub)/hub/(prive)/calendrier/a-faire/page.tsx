@@ -23,7 +23,7 @@ function ListePosts({ posts, retard, edition }: { posts: Post[]; retard: boolean
             <div className="flex min-w-0 items-start gap-3">
               <Pastille couleur={p.couleur} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{p.titre}</p>
+                <p className="line-clamp-2 text-sm font-medium break-words">{p.titre}</p>
                 <p className={cn("text-xs", retard ? "font-medium text-destructive" : "text-muted-foreground")}>
                   {formaterDateCourte(p.debut)} à {formaterHeure(p.debut)}
                   {retard ? " · en retard" : ""}

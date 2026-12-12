@@ -1,5 +1,7 @@
 "use client";
 
+import Itineraire from "@/components/hub/itineraire";
+import { cn } from "@/lib/utils";
 import { Copy, ExternalLink, Lock, MapPin, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -29,10 +31,6 @@ import GalerieVisuels from "./galerie-visuels";
 import SelecteurStatut from "./selecteur-statut";
 
 const LIBELLES_CATEGORIE = { post: "Post", match: "Match", training: "Entraînement", other: "Autre" } as const;
-
-function lienCarte(adresse: string) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse)}`;
-}
 
 /**
  * La fiche d'un evenement, dans une fenetre au centre de l'ecran. Le detail est relu a l'ouverture, avec les droits de
@@ -174,8 +172,10 @@ export default function DetailEvenement({
                 ) : null}
               </div>
             ) : null}
-            <FenetreEntete className="pe-28">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* La place des actions n'est reservee que sur la premiere ligne :
+                le titre, dessous, prend toute la largeur. */}
+            <FenetreEntete className="pe-5">
+              <div className={cn("flex min-h-9 flex-wrap items-center gap-2", peutEditer ? "pe-28" : "pe-8")}>
                 <Pastille couleur={type?.couleur} />
                 <span className="text-xs text-muted-foreground">
                   {type?.nom ?? LIBELLES_CATEGORIE[detail.categorie]}
@@ -189,7 +189,7 @@ export default function DetailEvenement({
                 ) : null}
                 {detail.recurrence.frequence !== "none" ? <Etiquette>Récurrent</Etiquette> : null}
               </div>
-              <FenetreTitre className={detail.annule ? "line-through opacity-70" : undefined}>{detail.titre}</FenetreTitre>
+              <FenetreTitre className={cn("break-words", detail.annule && "line-through opacity-70")}>{detail.titre}</FenetreTitre>
               <FenetreDescription>
                 {detail.journeeEntiere
                   ? formaterDate(detail.debut)
@@ -204,15 +204,13 @@ export default function DetailEvenement({
                 <LigneFiche titre="Lieu">
                   <span>{detail.lieuNom}</span>
                   {detail.lieuAdresse ? (
-                    <a
-                      href={lienCarte(detail.lieuAdresse)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 flex items-center gap-1 text-primary hover:underline"
+                    <Itineraire
+                      destination={detail.lieuAdresse}
+                      className="mt-0.5 flex items-center gap-1 rounded-sm text-start text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                     >
-                      <MapPin className="size-3.5" aria-hidden="true" />
+                      <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                       {detail.lieuAdresse}
-                    </a>
+                    </Itineraire>
                   ) : null}
                 </LigneFiche>
               ) : null}

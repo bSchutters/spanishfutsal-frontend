@@ -1,12 +1,28 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import { ExternalLink, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useLiveStore } from "@/store/useLiveStore";
-import YoutubePlayer from "./youtube-player";
-import HlsPlayer from "./hls-player";
+
+/**
+ * Les deux lecteurs, importes a part. Cette surimpression est dans le gabarit,
+ * donc dans toutes les pages : importes directement, les lecteurs (un millier
+ * de lignes) etaient telecharges par chaque visiteur, y compris les jours sans
+ * match. Ils ne sont demandes qu'a l'ouverture, apres le clic sur « Regarder ».
+ * Le cadre noir tient la place du lecteur le temps qu'il arrive.
+ */
+const EnAttente = () => <div className="aspect-video w-full bg-black" />;
+const YoutubePlayer = dynamic(() => import("./youtube-player"), {
+  ssr: false,
+  loading: EnAttente,
+});
+const HlsPlayer = dynamic(() => import("./hls-player"), {
+  ssr: false,
+  loading: EnAttente,
+});
 
 /**
  * Le lecteur, par-dessus la page.
@@ -91,19 +107,21 @@ export default function LiveDialog() {
       aria-label={`${enDirect ? "Diffusion en direct" : "Replay"}, ${lecture.affiche}`}
       className="lecteur-direct m-auto w-[min(96vw,1120px)] rounded-xl bg-spanish-bg-dark p-0 text-white backdrop:bg-black/80"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+      {/* Une seule ligne : avec un titre long, la croix tombait seule sur une
+          troisieme. Le titre se replie sur deux lignes, la croix reste a droite. */}
+      <div className="flex items-center gap-x-4 px-4 py-3">
         {/* La pastille du direct vit dans la barre du lecteur, ou elle est a sa
             place. L'ecrire ici aussi la doublonnait a deux centimetres. */}
-        <p className="text-sm font-semibold uppercase">{lecture.affiche}</p>
+        <p className="line-clamp-2 min-w-0 text-sm font-semibold uppercase">{lecture.affiche}</p>
 
         {!enDirect && (
-          <span className="text-xs uppercase tracking-wide opacity-70">
+          <span className="shrink-0 text-xs uppercase tracking-wide opacity-70">
             Replay
           </span>
         )}
 
         {compte !== null && compte > 0 && (
-          <span className="hidden text-xs tabular-nums opacity-80 sm:inline">
+          <span className="hidden shrink-0 text-xs tabular-nums opacity-80 sm:inline">
             {new Intl.NumberFormat("fr-BE").format(compte)}{" "}
             {compte > 1 ? "spectateurs" : "spectateur"}
           </span>
@@ -115,7 +133,7 @@ export default function LiveDialog() {
           size="icon"
           onClick={close}
           aria-label="Fermer le lecteur"
-          className="ms-auto"
+          className="ms-auto shrink-0"
         >
           <X className="size-5" aria-hidden />
         </Button>

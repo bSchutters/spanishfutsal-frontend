@@ -1,4 +1,4 @@
-import { buildConfig } from 'payload'
+import { buildConfig, type Access } from 'payload'
 import { fr } from '@payloadcms/translations/languages/fr'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
@@ -7,7 +7,8 @@ import sharp from 'sharp'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import { isAuthenticated } from '@/payload/access'
+import { peutEditer } from '@/hub/droits'
+import { canWrite, isAuthenticated } from '@/payload/access'
 import { Users } from '@/payload/collections/Users'
 import { Players } from '@/payload/collections/Players'
 import { Media } from '@/payload/collections/Media'
@@ -37,6 +38,9 @@ import { PushSubscriptions } from '@/payload/collections/hub/PushSubscriptions'
 import { HubSettings } from '@/payload/globals/HubSettings'
 import { PackSettings } from '@/payload/globals/PackSettings'
 import { Settings } from '@/payload/globals/Settings'
+
+/** Ranger des dossiers : ceux qui deposent des medias du site ou des visuels du Hub. */
+const rangeLesDossiers: Access = (args) => Boolean(canWrite('media')(args)) || peutEditer(args.req.user, 'calendar')
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -122,12 +126,13 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URI || '',
     },
   }),
-  // Les dossiers de l'admin (medias du site, visuels du Hub) : reserves aux personnes connectees, comme le reste de l'API.
+  // Les dossiers de l'admin (medias du site, visuels du Hub) : lus par les
+  // personnes connectees, ranges par celles qui deposent des fichiers.
   folders: {
     collectionOverrides: [
       ({ collection }) => ({
         ...collection,
-        access: { read: isAuthenticated, create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated },
+        access: { read: isAuthenticated, create: rangeLesDossiers, update: rangeLesDossiers, delete: rangeLesDossiers },
       }),
     ],
   },

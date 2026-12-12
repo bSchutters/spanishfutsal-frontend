@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { CalendarPlus, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -133,12 +134,14 @@ export default function DetailIdee({
                 </Button>
               </div>
             ) : null}
-            <FenetreEntete className="pe-28">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* La place des actions n'est reservee que sur la premiere ligne :
+                le titre, dessous, prend toute la largeur. */}
+            <FenetreEntete className="pe-5">
+              <div className={cn("flex min-h-9 flex-wrap items-center gap-2", peutEditer ? "pe-28" : "pe-8")}>
                 <PastilleStatut couleur={COULEURS_STATUT_IDEE[detail.statut]} libelle={LIBELLES_STATUT_IDEE[detail.statut]} />
                 {detail.postPlanifie ? <Etiquette>Planifiée</Etiquette> : null}
               </div>
-              <FenetreTitre>{detail.titre}</FenetreTitre>
+              <FenetreTitre className="break-words">{detail.titre}</FenetreTitre>
               <FenetreDescription>
                 {detail.auteur || "Membre"} · {formaterDateCourte(detail.creeLe)}
               </FenetreDescription>

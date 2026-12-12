@@ -80,7 +80,7 @@ export default function Sondage({
         <div className="h-full bg-destructive transition-[width]" style={{ width: `${partContre}%` }} />
       </div>
       {pourIds.length > 0 || contreIds.length > 0 ? (
-        <p className="truncate text-muted-foreground">
+        <p className={cn("text-muted-foreground break-words", compact && "line-clamp-2")}>
           {pourIds.length > 0 ? `Pour : ${nomsDe(pourIds).join(", ")}` : ""}
           {pourIds.length > 0 && contreIds.length > 0 ? " · " : ""}
           {contreIds.length > 0 ? `Contre : ${nomsDe(contreIds).join(", ")}` : ""}

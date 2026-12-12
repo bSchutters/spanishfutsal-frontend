@@ -9,26 +9,17 @@ import { toast } from "sonner";
 
 import { Pastille } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { enregistrerEvenement } from "@/hub/actions/evenements";
 import type { EvenementDetail, References, Visuel } from "@/hub/calendrier/donnees";
-import {
-  JOURS,
-  LIBELLES_STATUT,
-  SAISIE_VIDE,
-  STATUTS,
-  schemaEvenement,
-  type SaisieEvenement,
-} from "@/hub/calendrier/schema";
+import { SAISIE_VIDE, schemaEvenement, type SaisieEvenement } from "@/hub/calendrier/schema";
 import { depuisChampDateHeure, versChampDate, versChampDateHeure } from "@/hub/dates";
-import VisuelsUpload from "./visuels-upload";
+import { CasesACocher, SectionMatch, SectionPublication, SectionRecurrence } from "./sections-evenement";
 
 export type EtatFormulaire =
   | {
@@ -81,33 +72,6 @@ function depuisDetail(detail: EvenementDetail): SaisieEvenement {
       competition: detail.match.competition,
     },
   };
-}
-
-function CasesACocher({
-  options,
-  valeurs,
-  onChange,
-  couleurs,
-}: {
-  options: Array<{ id: number; nom: string }>;
-  valeurs: number[];
-  onChange: (v: number[]) => void;
-  couleurs?: Map<number, string | null>;
-}) {
-  return (
-    <div className="flex flex-wrap gap-x-4 gap-y-2">
-      {options.map((o) => (
-        <label key={o.id} className="flex cursor-pointer items-center gap-2 text-sm">
-          <Checkbox
-            checked={valeurs.includes(o.id)}
-            onCheckedChange={(coche) => onChange(coche ? [...valeurs, o.id] : valeurs.filter((id) => id !== o.id))}
-          />
-          {couleurs ? <Pastille couleur={couleurs.get(o.id)} /> : null}
-          {o.nom}
-        </label>
-      ))}
-    </div>
-  );
 }
 
 /**
@@ -221,7 +185,7 @@ export default function FormulaireEvenement({
   };
 
   return (
-    <Fenetre open={etat !== null} onOpenChange={(ouvert) => !ouvert && onFermer()}>
+    <Fenetre open={etat !== null} saisie={form.formState.isDirty} onOpenChange={(ouvert) => !ouvert && onFermer()}>
       {/* La fenetre ne defile pas elle-meme : l'en-tete et la barre des boutons
           restent en place, seul le corps du formulaire defile entre les deux. */}
       <FenetreContenu large>
@@ -278,7 +242,7 @@ export default function FormulaireEvenement({
                       Titre {verrouille ? <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" /> : null}
                     </FormLabel>
                     <FormControl>
-                      <Input {...field} disabled={verrouille} autoComplete="off" />
+                      <Input {...field} maxLength={200} disabled={verrouille} autoComplete="off" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -381,7 +345,7 @@ export default function FormulaireEvenement({
                         Lieu {verrouille ? <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" /> : null}
                       </FormLabel>
                       <FormControl>
-                        <Input {...field} disabled={verrouille} autoComplete="off" />
+                        <Input {...field} maxLength={200} disabled={verrouille} autoComplete="off" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -394,7 +358,7 @@ export default function FormulaireEvenement({
                     <FormItem>
                       <FormLabel>Adresse</FormLabel>
                       <FormControl>
-                        <Input {...field} disabled={verrouille} autoComplete="off" />
+                        <Input {...field} maxLength={300} disabled={verrouille} autoComplete="off" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -469,172 +433,17 @@ export default function FormulaireEvenement({
               />
 
               {categorie === "match" && !verrouille ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField
-                    control={form.control}
-                    name="match.adversaire"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Adversaire</FormLabel>
-                        <FormControl>
-                          <Input {...field} autoComplete="off" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="match.competition"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Compétition</FormLabel>
-                        <FormControl>
-                          <Input {...field} placeholder="Amical, tournoi…" autoComplete="off" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="match.domicile"
-                    render={({ field }) => (
-                      <FormItem className="flex items-center gap-2">
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                        <FormLabel className="font-normal">À domicile</FormLabel>
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <SectionMatch form={form} />
               ) : null}
 
               {categorie === "post" ? (
-                <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Publication</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="post.statut"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Statut</FormLabel>
-                          <Select value={field.value} onValueChange={field.onChange}>
-                            <FormControl>
-                              <SelectTrigger className="w-full">
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {STATUTS.map((s) => (
-                                <SelectItem key={s} value={s}>
-                                  {LIBELLES_STATUT[s]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <FormField
-                    control={form.control}
-                    name="post.formatIds"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Formats</FormLabel>
-                        <CasesACocher options={references.formats} valeurs={field.value} onChange={field.onChange} />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="post.reseauxIds"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Réseaux</FormLabel>
-                        <CasesACocher options={references.reseaux} valeurs={field.value} onChange={field.onChange} />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="post.legende"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Légende</FormLabel>
-                        <FormControl>
-                          <Textarea {...field} rows={5} placeholder="Le texte à copier-coller au moment de publier…" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="post.visuelIds"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Visuels</FormLabel>
-                        <VisuelsUpload
-                          valeurs={field.value}
-                          visuels={visuelsConnus}
-                          onChange={(ids, visuels) => {
-                            setVisuelsDeposes(visuels.filter((v) => !visuelsInitiaux.some((i) => i.id === v.id)));
-                            field.onChange(ids);
-                          }}
-                        />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="post.lienVisuels"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Lien des visuels</FormLabel>
-                          <FormControl>
-                            <Input type="url" inputMode="url" {...field} placeholder="https://…" autoComplete="off" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="post.lienPublication"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Lien de la publication</FormLabel>
-                          <FormControl>
-                            <Input type="url" inputMode="url" {...field} placeholder="https://…" autoComplete="off" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="post.vues"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Vues</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              value={field.value ?? ""}
-                              onChange={(e) => field.onChange(e.target.value === "" ? null : Number(e.target.value))}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </div>
+                <SectionPublication
+                  form={form}
+                  references={references}
+                  visuelsConnus={visuelsConnus}
+                  visuelsInitiaux={visuelsInitiaux}
+                  setVisuelsDeposes={setVisuelsDeposes}
+                />
               ) : null}
 
               <FormField
@@ -644,7 +453,7 @@ export default function FormulaireEvenement({
                   <FormItem>
                     <FormLabel>Description</FormLabel>
                     <FormControl>
-                      <Textarea {...field} rows={3} placeholder="Visible dans les flux." />
+                      <Textarea {...field} maxLength={5000} rows={3} placeholder="Visible dans les flux." />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -657,7 +466,7 @@ export default function FormulaireEvenement({
                   <FormItem>
                     <FormLabel>Notes internes</FormLabel>
                     <FormControl>
-                      <Textarea {...field} rows={3} placeholder="Hub uniquement, jamais dans les flux." />
+                      <Textarea {...field} maxLength={5000} rows={3} placeholder="Hub uniquement, jamais dans les flux." />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -665,110 +474,12 @@ export default function FormulaireEvenement({
               />
 
               {!verrouille ? (
-                <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Récurrence</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="recurrence.frequence"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Fréquence</FormLabel>
-                          <Select value={field.value} onValueChange={field.onChange}>
-                            <FormControl>
-                              <SelectTrigger className="w-full">
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="none">Aucune</SelectItem>
-                              <SelectItem value="weekly">Chaque semaine</SelectItem>
-                              <SelectItem value="monthly">Chaque mois</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </FormItem>
-                      )}
-                    />
-                    {frequence !== "none" ? (
-                      <FormField
-                        control={form.control}
-                        name="recurrence.intervalle"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Toutes les</FormLabel>
-                            <FormControl>
-                              <div className="flex items-center gap-2">
-                                <Input
-                                  type="number"
-                                  inputMode="numeric"
-                                  min={1}
-                                  max={52}
-                                  className="w-20"
-                                  value={field.value}
-                                  onChange={(e) => field.onChange(Math.max(1, Number(e.target.value) || 1))}
-                                />
-                                <span className="text-sm text-muted-foreground">
-                                  {frequence === "weekly" ? "semaines" : "mois"}
-                                </span>
-                              </div>
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                    ) : null}
-                  </div>
-                  {frequence === "weekly" ? (
-                    <FormField
-                      control={form.control}
-                      name="recurrence.jours"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Jours</FormLabel>
-                          <ToggleGroup
-                            type="multiple"
-                            variant="teinte"
-                            size="compact"
-                            spacing={2}
-                            aria-label="Jours"
-                            value={field.value}
-                            onValueChange={(v) => field.onChange(v as typeof field.value)}
-                            className="flex-wrap"
-                          >
-                            {JOURS.map((j) => (
-                              <ToggleGroupItem
-                                key={j.valeur}
-                                value={j.valeur}
-                                className="leading-none"
-                              >
-                                {j.libelle}
-                              </ToggleGroupItem>
-                            ))}
-                          </ToggleGroup>
-                        </FormItem>
-                      )}
-                    />
-                  ) : null}
-                  {frequence !== "none" ? (
-                    <FormField
-                      control={form.control}
-                      name="recurrence.jusquAu"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Jusqu&apos;au</FormLabel>
-                          <FormControl>
-                            <Input type="date" {...field} className="w-48" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  ) : null}
-                </div>
+                <SectionRecurrence form={form} frequence={frequence} />
               ) : null}
 
             </div>
 
-            <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-3">
               <Button type="button" variant="hubSecondary" onClick={onFermer} disabled={enCours}>
                 Annuler
               </Button>

@@ -22,26 +22,38 @@ export const SUJETS = [
 
 const estUnSujet = (valeur: string) => (SUJETS as readonly string[]).includes(valeur);
 
+/** Longueur maximale du message, affichee par le compteur du formulaire. */
+export const LONGUEUR_MESSAGE = 1500;
+
+// Chaque champ est debarrasse de ses espaces de bord avant d'etre juge : une
+// espace apres l'adresse, glissee par le clavier du telephone, la faisait
+// refuser. Un prenom ou un nom d'une lettre existe : le minimum est a 1.
 export const formSchema = z.object({
   firstName: z
     .string()
     .check(
-      z.minLength(2, "Votre prénom doit contenir au moins 2 caractères"),
+      z.trim(),
+      z.minLength(1, "Indiquez votre prénom"),
       z.maxLength(50, "Votre prénom ne doit pas dépasser 50 caractères"),
     ),
   lastName: z
     .string()
     .check(
-      z.minLength(2, "Votre nom doit contenir au moins 2 caractères"),
+      z.trim(),
+      z.minLength(1, "Indiquez votre nom"),
       z.maxLength(50, "Votre nom ne doit pas dépasser 50 caractères"),
     ),
-  email: z.email("Veuillez entrer une adresse email valide"),
+  email: z.pipe(
+    z.string().check(z.trim()),
+    z.email("Veuillez entrer une adresse email valide"),
+  ),
   topic: z.string().check(z.refine(estUnSujet, "Veuillez sélectionner un sujet")),
   message: z
     .string()
     .check(
+      z.trim(),
       z.minLength(10, "Votre message doit contenir au moins 10 caractères"),
-      z.maxLength(500, "Votre message ne doit pas dépasser 500 caractères"),
+      z.maxLength(LONGUEUR_MESSAGE, `Votre message ne doit pas dépasser ${LONGUEUR_MESSAGE} caractères`),
     ),
 });
 

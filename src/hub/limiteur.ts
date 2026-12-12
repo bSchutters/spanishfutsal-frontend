@@ -46,11 +46,12 @@ export async function limiteAtteinte(payload: Payload, cle: string, { max }: Lim
 }
 
 /**
- * L'adresse du visiteur telle que Vercel la transmet. Derriere un autre
- * mandataire, la premiere adresse de la liste est celle du client.
+ * L'adresse du visiteur. D'abord les en-tetes que seule la plateforme ecrit ;
+ * `x-forwarded-for`, que le client peut remplir lui-meme derriere un autre
+ * mandataire, ne sert que de repli.
  */
 export async function adresseIp(): Promise<string> {
   const entetes = await headers();
-  const transmise = entetes.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return transmise || entetes.get("x-real-ip") || "inconnue";
+  const sure = entetes.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || entetes.get("x-real-ip")?.trim();
+  return sure || entetes.get("x-forwarded-for")?.split(",")[0]?.trim() || "inconnue";
 }

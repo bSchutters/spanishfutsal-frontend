@@ -20,7 +20,11 @@ export default function SelecteurStatut({
   return (
     <Select value={valeur} onValueChange={(v) => onChange(v as Statut)} disabled={disabled}>
       <SelectTrigger size="sm" aria-label="Statut" className={cn("bg-secondary", className)}>
-        <SelectValue />
+        {/* Le libelle est donne ici : sans lui le bouton s'affichait vide puis
+            s'elargissait, et poussait ses voisins au moment ou l'on vise. */}
+        <SelectValue>
+          <PastilleStatut couleur={COULEURS_STATUT[valeur]} libelle={LIBELLES_STATUT[valeur]} />
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {STATUTS.map((s) => (

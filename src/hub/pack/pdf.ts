@@ -1,6 +1,8 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { formaterDate } from "@/hub/dates";
+import { NOM_DU_CLUB } from "@/hub/club";
+
 import type { RecapJoma } from "./calculs";
 
 /**
@@ -172,14 +174,14 @@ export async function pdfCommandeJoma(
   { copie = false, passeeLe = null }: { copie?: boolean; passeeLe?: string | null } = {},
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle("Commande Joma - UD Asturiana");
-  doc.setAuthor("UD Asturiana");
+  doc.setTitle(`Commande Joma - ${NOM_DU_CLUB}`);
+  doc.setAuthor(NOM_DU_CLUB);
   doc.setCreationDate(maintenant);
   const normale = await doc.embedFont(StandardFonts.Helvetica);
   const grasse = await doc.embedFont(StandardFonts.HelveticaBold);
   const mise = new Mise(doc, normale, grasse);
 
-  mise.texte("UD Asturiana · Commande Joma", 18, true);
+  mise.texte(`${NOM_DU_CLUB} · Commande Joma`, 18, true);
   mise.texte(
     `${formaterDate(passeeLe ?? maintenant)} · ${pluriel(recap.commandes, "commande")} · ${pluriel(recap.pieces, "pièce")}`,
     10,
@@ -202,7 +204,7 @@ export async function pdfCommandeJoma(
   pages.forEach((page, i) => {
     const pied = textePdf(`Page ${i + 1} / ${pages.length}`);
     page.drawText(pied, { x: LARGEUR - MARGE - normale.widthOfTextAtSize(pied, 8), y: MARGE - 16, size: 8, font: normale, color: GRIS });
-    page.drawText("UD Asturiana", { x: MARGE, y: MARGE - 16, size: 8, font: normale, color: GRIS });
+    page.drawText(NOM_DU_CLUB, { x: MARGE, y: MARGE - 16, size: 8, font: normale, color: GRIS });
   });
 
   return doc.save();

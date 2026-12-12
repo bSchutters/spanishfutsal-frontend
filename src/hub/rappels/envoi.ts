@@ -1,6 +1,7 @@
 import type { Payload } from "payload";
 import webPush, { WebPushError, type PushSubscription } from "web-push";
 
+import { estAdressePush } from "@/hub/rappels/adresse-push";
 import { occurrences, type Recurrence } from "@/hub/recurrence";
 import {
   dansLaFenetre,
@@ -14,6 +15,7 @@ import {
   type Rappel,
   type ReglagesRappels,
 } from "./regles";
+import { type DocBrut, unDoc } from "@/hub/source";
 
 /**
  * L'envoi des notifications push : la configuration VAPID, l'envoi a un
@@ -53,6 +55,8 @@ export async function envoyerA(
   message: MessagePush,
 ): Promise<{ ok: true } | { ok: false; erreur: string; retire: boolean }> {
   if (!configurerWebPush()) return { ok: false, erreur: "Cles VAPID absentes", retire: false };
+  // Une adresse qui n'est pas celle d'un service push n'est jamais appelee.
+  if (!estAdressePush(abonnement.endpoint)) return { ok: false, erreur: "Adresse refusee", retire: false };
   const cible: PushSubscription = { endpoint: abonnement.endpoint, keys: abonnement.keys };
   try {
     await webPush.sendNotification(cible, JSON.stringify(message), { TTL: 60 * 60, urgency: "high" });
@@ -104,8 +108,6 @@ export async function envoyerAPersonne(
   return bilan;
 }
 
-type DocEvenement = Record<string, unknown> & { id: number | string };
-
 const noms = (relations: unknown): string[] =>
   Array.isArray(relations)
     ? relations.map((r) => (typeof r === "object" && r ? String((r as { name?: string }).name ?? "") : "")).filter(Boolean)
@@ -116,7 +118,7 @@ const ids = (relations: unknown): number[] =>
     ? relations.map((r) => Number(typeof r === "object" && r ? (r as { id?: unknown }).id : r)).filter((n) => !Number.isNaN(n))
     : [];
 
-function evenementDe(doc: DocEvenement): EvenementARappeler {
+function evenementDe(doc: DocBrut): EvenementARappeler {
   const type = doc.type as { category?: string } | null;
   return {
     id: Number(doc.id),
@@ -151,7 +153,7 @@ async function chargerPersonnes(payload: Payload): Promise<DestinatairePotentiel
     const id = Number(typeof a.user === "object" && a.user ? (a.user as { id?: unknown }).id : a.user);
     if (!Number.isNaN(id)) compte.set(id, (compte.get(id) ?? 0) + 1);
   }
-  return utilisateurs.map((u) => destinataireDepuisUtilisateur(u as DocEvenement, compte.get(Number(u.id)) ?? 0));
+  return utilisateurs.map((u) => destinataireDepuisUtilisateur(unDoc(u), compte.get(Number(u.id)) ?? 0));
 }
 
 /**
@@ -230,7 +232,7 @@ export async function envoyerRappels(payload: Payload, maintenant = new Date()):
 
   const dus: Array<{ rappel: Rappel; ev: EvenementARappeler; debut: Date }> = [];
   for (const brut of docs) {
-    const doc = brut as DocEvenement;
+    const doc = unDoc(brut);
     const ev = evenementDe(doc);
     for (const occ of occurrences(
       { starts_at: String(doc.starts_at), ends_at: doc.ends_at as string | null, recurrence: (doc.recurrence as Recurrence | null) ?? null },

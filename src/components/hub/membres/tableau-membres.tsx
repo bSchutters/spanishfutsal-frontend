@@ -154,7 +154,7 @@ function Fiche({
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${prefixe}-prenom`}>Prénom</Label>
                 <Input
-                  id={`${prefixe}-prenom`}
+                  id={`${prefixe}-prenom`} maxLength={60}
                   value={prenom}
                   onChange={(e) => setPrenom(e.target.value)}
                   disabled={enCours}
@@ -164,13 +164,13 @@ function Fiche({
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${prefixe}-nom`}>Nom</Label>
-                <Input id={`${prefixe}-nom`} value={nom} onChange={(e) => setNom(e.target.value)} disabled={enCours} autoComplete="off" />
+                <Input id={`${prefixe}-nom`} maxLength={80} value={nom} onChange={(e) => setNom(e.target.value)} disabled={enCours} autoComplete="off" />
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${prefixe}-email`}>Adresse e-mail</Label>
               <Input
-                id={`${prefixe}-email`}
+                id={`${prefixe}-email`} maxLength={200}
                 type="email"
                 inputMode="email"
                 value={email}
@@ -301,7 +301,7 @@ function Fiche({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-5 pt-3 pb-3">
         <Button type="button" variant="hubSecondary" onClick={onFermer} disabled={enCours}>
           Annuler
         </Button>

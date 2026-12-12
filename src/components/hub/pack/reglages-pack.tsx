@@ -97,6 +97,10 @@ export default function ReglagesPackForm({ reglages, baseUrl }: { reglages: Regl
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
               autoComplete="off"
+              // iOS mettait une majuscule a la premiere lettre : le mot de
+              // passe enregistre n'etait plus celui donne aux joueurs.
+              autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               className="h-10"
             />
@@ -131,6 +135,8 @@ export default function ReglagesPackForm({ reglages, baseUrl }: { reglages: Regl
               onChange={(e) => setIban(e.target.value)}
               placeholder="BE00 0000 0000 0000"
               autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
               spellCheck={false}
               className="h-10 font-mono"
             />

@@ -10,6 +10,7 @@ import { endOfDay } from "date-fns";
 
 import { LIBELLES_STATUT, type Statut } from "@/hub/calendrier/schema";
 import { enLocal, formaterHeure, FUSEAU } from "@/hub/dates";
+import { NOM_DU_CLUB, SIGLE_DU_CLUB } from "@/hub/club";
 import { estRecurrent, type Recurrence } from "@/hub/recurrence";
 
 /**
@@ -85,7 +86,7 @@ export function uidDe(evenementId: number, slugFlux: string): string {
 
 /** « Matchs UDA », « Social UDA » : le nom que le telephone affiche. */
 export function nomCalendrier(flux: FluxIcal): string {
-  return `${flux.name} UDA`;
+  return `${flux.name} ${SIGLE_DU_CLUB}`;
 }
 
 export function titreDe(ev: EvenementIcal, flux: FluxIcal): string {
@@ -183,14 +184,17 @@ export function construireIcs({
 }): string {
   const calendrier = ical({
     name: nomCalendrier(flux),
-    prodId: { company: "UD Asturiana", product: "Hub", language: "FR" },
+    prodId: { company: NOM_DU_CLUB, product: "Hub", language: "FR" },
     timezone: FUSEAU,
     ttl: 300,
   });
 
   for (const ev of evenements) {
-    const debut = new Date(ev.debut);
-    const fin = ev.fin ? new Date(ev.fin) : null;
+    // Des dates dans le fuseau du club, pas celui de la machine : le generateur
+    // ecrit l'heure locale de la date qu'on lui donne sous l'etiquette TZID. Sur
+    // un serveur en UTC, une date ordinaire sortait donc une ou deux heures trop tot.
+    const debut = enLocal(ev.debut);
+    const fin = ev.fin ? enLocal(ev.fin) : null;
     const lieu = [ev.lieuNom, ev.lieuAdresse].filter((v) => v && v.trim()).join(", ");
     calendrier.createEvent({
       id: uidDe(ev.id, flux.slug),

@@ -60,16 +60,19 @@ export async function importMatches(payload: Payload) {
     // L identifiant LFFS est la seule cle stable : le nom des equipes change quand un
     // adversaire de coupe est designe, et la date n est fixee qu ensuite. La cle par
     // equipes ne sert qu a rattraper les matchs importes avant l ajout de ce champ.
+    const existants = new Map<number, Record<string, unknown>>()
     const byLffsId = new Map<number, number>()
     const byTeams = new Map<string, number>()
     for (const doc of existingResult.docs) {
       const id = doc.id as number
+      existants.set(id, doc as unknown as Record<string, unknown>)
       if (typeof doc.lffs_id === 'number') byLffsId.set(doc.lffs_id, id)
       else byTeams.set(`${doc.home_team}|${doc.away_team}`, id)
     }
 
     let created = 0
     let updated = 0
+    let unchanged = 0
 
     for (const game of matchs) {
       const normalizedRef = normalizeSerie(game.serie_reference, season.serie_name)
@@ -95,6 +98,12 @@ export async function importMatches(payload: Payload) {
       if (game.time) matchData.time = game.time
 
       if (existingId) {
+        // L import tourne chaque jour et la plupart des matchs n ont pas bouge.
+        // Chaque ecriture vide le cache des pages : on n ecrit que ce qui change.
+        if (!aChange(existants.get(existingId), matchData)) {
+          unchanged++
+          continue
+        }
         await payload.update({ collection: 'matches', id: existingId, data: matchData })
         updated++
       } else {
@@ -104,7 +113,7 @@ export async function importMatches(payload: Payload) {
     }
 
     await upsertLffsUpdate(payload, 'matches', { status: 'success', items_processed: created + updated })
-    console.log(`Matches imported: created=${created}, updated=${updated}`)
+    console.log(`Matches imported: created=${created}, updated=${updated}, unchanged=${unchanged}`)
     return { success: true, created, updated }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
@@ -112,6 +121,29 @@ export async function importMatches(payload: Payload) {
     await upsertLffsUpdate(payload, 'matches', { status: 'error', error_message: msg })
     return { success: false, error: msg }
   }
+}
+
+/**
+ * La fiche en base differe-t-elle de ce que la LFFS envoie ? La date et l heure
+ * sont comparees sur leur partie utile : la base les rend sous une forme plus
+ * longue (date ISO complete, heure avec secondes) que celle recue.
+ */
+export function aChange(
+  existant: Record<string, unknown> | undefined,
+  recu: Record<string, unknown>,
+): boolean {
+  if (!existant) return true
+
+  return Object.entries(recu).some(([champ, valeur]) => {
+    const actuelle = existant[champ]
+    if (champ === 'date') return String(actuelle ?? '').slice(0, 10) !== String(valeur ?? '').slice(0, 10)
+    if (champ === 'time') return String(actuelle ?? '').slice(0, 5) !== String(valeur ?? '').slice(0, 5)
+    if (champ === 'season') {
+      const id = actuelle && typeof actuelle === 'object' ? (actuelle as { id?: unknown }).id : actuelle
+      return id !== valeur
+    }
+    return (actuelle ?? null) !== (valeur ?? null)
+  })
 }
 
 function normalizeSerie(raw: string, leagueName?: string | null): string {

@@ -6,10 +6,12 @@ import * as z from "zod/mini";
 import { chargerEvenement, type EvenementDetail } from "@/hub/calendrier/donnees";
 import { schemaEvenement } from "@/hub/calendrier/schema";
 import { depuisChampDateHeure, instant } from "@/hub/dates";
+import { fluxInterdits, idsFluxAutorises } from "@/hub/droits";
 import { regenererPosts as regenererPostsDuMatch } from "@/hub/matchs/synchro";
 import { estRecurrent } from "@/hub/recurrence";
 import { exigerModule } from "@/hub/session";
 import { texteVersLexical } from "@/hub/texte";
+import { messageDErreur as messageDe } from "@/hub/erreurs";
 import { getPayloadClient } from "@/lib/payload";
 
 z.config({ jitless: true });
@@ -71,6 +73,18 @@ export async function enregistrerEvenement(saisie: unknown): Promise<Resultat<Ev
 
   const existant = s.id ? await chargerEvenement(user, s.id) : null;
   if (s.id && !existant) return { ok: false, erreur: "Cet événement n'existe pas, ou ne vous est pas ouvert." };
+  // Un match venu de la LFFS reste un match : changer son type ouvrait ses
+  // champs synchronises a la saisie.
+  if (existant?.verrouille && categorie !== "match") {
+    return { ok: false, erreur: "Ce match vient de la LFFS, son type ne se change pas." };
+  }
+
+  // Un membre n'ecrit que dans ses flux. Ceux que l'evenement porte deja
+  // restent en place meme s'il ne les voit pas : les retirer a son insu
+  // serait pire que de les laisser.
+  if (fluxInterdits(idsFluxAutorises(user), s.fluxIds, existant?.fluxIds ?? []).length > 0) {
+    return { ok: false, erreur: "Vous n'avez pas accès à l'un des flux choisis." };
+  }
 
   const donnees: Record<string, unknown> = {
     title: s.titre,
@@ -202,6 +216,11 @@ export async function changerStatut(saisie: unknown): Promise<Resultat> {
     .safeParse(saisie);
   if (!lecture.success) return { ok: false, erreur: premiereErreur(lecture.error) };
 
+  // Le statut est celui d'un post : un match ou un entrainement n'en a pas.
+  const evenement = await chargerEvenement(user, lecture.data.id);
+  if (!evenement) return { ok: false, erreur: "Cet événement n'existe pas, ou ne vous est pas ouvert." };
+  if (evenement.categorie !== "post") return { ok: false, erreur: "Seul un post a un statut." };
+
   const payload = await getPayloadClient();
   try {
     await payload.update({
@@ -302,9 +321,3 @@ export async function supprimerCommentaire(id: unknown): Promise<Resultat> {
   }
 }
 
-function messageDe(erreur: unknown): string {
-  if (erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string") {
-    return erreur.message;
-  }
-  return "L'enregistrement a échoué.";
-}

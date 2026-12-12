@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { seulesLesStatsChangent } from "@/hub/matchs/champs-stats";
+
 import {
   camp,
   construireChampsMatch,
@@ -341,5 +343,34 @@ describe("plan des posts", () => {
       },
     ]);
     expect(planifier([existant({ statut: "published", dateModifieeManuellement: true })], "reinitialiser").aModifier).toHaveLength(0);
+  });
+});
+
+describe("seulesLesStatsChangent", () => {
+  const match = {
+    id: 4,
+    date: "2026-12-18T00:00:00.000Z",
+    time: "22:00:00",
+    score_home: 3,
+    field_players_stats: [{ joueur: 2, goals: 1 }],
+    goalkeeper_stats: [],
+    updatedAt: "2026-12-18T22:00:00.000Z",
+  };
+
+  it("reconnait une feuille de stats enregistree", () => {
+    const apres = { ...match, field_players_stats: [{ joueur: 2, goals: 2 }], updatedAt: "2026-12-19T09:00:00.000Z" };
+    expect(seulesLesStatsChangent(match, apres)).toBe(true);
+    expect(seulesLesStatsChangent(match, { ...match, forfait: true })).toBe(true);
+  });
+
+  it("laisse tourner la synchro des qu'un autre champ bouge", () => {
+    const apres = { ...match, field_players_stats: [], score_home: 4 };
+    expect(seulesLesStatsChangent(match, apres)).toBe(false);
+    expect(seulesLesStatsChangent(match, { ...match, time: "21:00:00" })).toBe(false);
+  });
+
+  it("laisse tourner la synchro sans version precedente, ou si rien n'a change", () => {
+    expect(seulesLesStatsChangent(null, match)).toBe(false);
+    expect(seulesLesStatsChangent(match, { ...match })).toBe(false);
   });
 });

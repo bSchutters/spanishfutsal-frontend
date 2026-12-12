@@ -4,6 +4,7 @@ import { enregistrerBattement, enregistrerDepart } from '@/lib/audience'
 import { essaiDuDirect, matchDEssaiActif } from '@/lib/essaiDuDirect'
 import { dansLaFenetre } from '@/lib/fenetreDuMatch'
 import { getMatchs } from '@/lib/getMatchs'
+import { adresseIp, verifierLimite, type Limite } from '@/hub/limiteur'
 import { getPayloadClient } from '@/lib/payload'
 
 export const dynamic = 'force-dynamic'
@@ -22,6 +23,17 @@ export const dynamic = 'force-dynamic'
 const VISITEUR_VALIDE = /^[a-z0-9]{8,64}$/
 
 const PROVENANCES = ['direct', 'facebook', 'instagram', 'recherche', 'autre', 'interne']
+
+/**
+ * Nouvelles presences admises par heure depuis une meme adresse IP.
+ *
+ * L'identifiant de visiteur ne se verifie pas : sans cette borne, un script
+ * en invente autant qu'il veut et le compteur de spectateurs ne veut plus rien
+ * dire. Seule l'ouverture d'une presence est comptee, pas les battements qui
+ * la prolongent. Soixante laisse large a une salle entiere sur le meme wifi,
+ * pauses et retours compris.
+ */
+const LIMITE_PRESENCES: Limite = { max: 60, fenetreMs: 60 * 60 * 1000 }
 
 /** Plafond des coupures declarees : au-dela, c'est une valeur fantaisiste. */
 const COUPURES_MAX = 500
@@ -77,7 +89,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Hors fenetre' }, { status: 409 })
     }
 
-    await enregistrerBattement(matchId, visiteur, mesures)
+    const ip = await adresseIp()
+    await enregistrerBattement(matchId, visiteur, mesures, async () => {
+      // Le plafond par adresse freine un abus, il ne doit jamais couter un
+      // vrai spectateur : si son compteur est illisible ou refuse l'ecriture
+      // (deux onglets qui s'ouvrent au meme instant), la presence est comptee.
+      try {
+        const payload = await getPayloadClient()
+        return (await verifierLimite(payload, `site:audience:${ip}`, LIMITE_PRESENCES)).ok
+      } catch (error) {
+        console.error('Plafond des presences illisible :', error)
+        return true
+      }
+    })
 
     return NextResponse.json({ ok: true })
   } catch (error) {

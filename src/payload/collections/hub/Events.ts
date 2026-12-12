@@ -1,6 +1,6 @@
-import type { CollectionConfig } from 'payload'
+import { Forbidden, type CollectionConfig } from 'payload'
 
-import { editionModule, editionModuleParFlux, lectureModuleParFlux } from '@/hub/droits'
+import { editionModule, editionModuleParFlux, fluxInterdits, idsFluxAutorises, lectureModuleParFlux } from '@/hub/droits'
 import { adminHub, dateEtHeure } from './partage'
 
 export const STATUTS_POST = [
@@ -65,6 +65,14 @@ export const Events: CollectionConfig = {
       ({ data, req, operation, originalDoc }) => {
         if (operation === 'create' && req.user && !data.created_by) {
           data.created_by = req.user.id
+        }
+        // Un membre n'ecrit que dans ses flux, ou dans ceux que l'evenement
+        // porte deja. Le Hub le verifiait dans son action ; l'API de Payload
+        // acceptait n'importe quel flux.
+        if (req.user && Array.isArray(data.feeds)) {
+          const idDuFlux = (f: unknown) => (typeof f === 'object' && f !== null ? (f as { id: number | string }).id : (f as number | string))
+          const portes = Array.isArray(originalDoc?.feeds) ? originalDoc.feeds.map(idDuFlux) : []
+          if (fluxInterdits(idsFluxAutorises(req.user), data.feeds.map(idDuFlux), portes).length > 0) throw new Forbidden()
         }
         // Le flux principal est toujours l'un des flux de l'evenement : le
         // premier quand il manque ou qu'il a ete decoche.

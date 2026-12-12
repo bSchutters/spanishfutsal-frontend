@@ -11,7 +11,7 @@ export default function About() {
         <div className="lg:w-1/2 w-full relative">
           <Image
             src="/assets/images/webp/comiteSpanish.webp"
-            alt="Comité UD Asturiana"
+            alt="Le comité d'UD Asturiana"
             width={0}
             height={0}
             // Moitie du conteneur a partir de lg (gap-12 deduit), 11/12 de la
@@ -23,9 +23,9 @@ export default function About() {
         </div>
         <div className="flex flex-col justify-between lg:w-1/2 w-full gap-6">
           <div className="flex flex-col lg:gap-6 gap-4">
-            <p className="lg:text-3xl text-2xl font-marjorie font-bold italic">
+            <h2 className="lg:text-3xl text-2xl font-marjorie font-bold italic">
               À propos
-            </p>
+            </h2>
             <p className="lg:text-xl">
               UD Asturiana est bien plus qu’un simple club de mini foot. Fondé à
               Bruxelles en 2024, il rassemble une équipe de proches, composée d’

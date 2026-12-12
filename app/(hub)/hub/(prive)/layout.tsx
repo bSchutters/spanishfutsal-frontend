@@ -1,10 +1,12 @@
 import BlocUtilisateur from "@/components/hub/bloc-utilisateur";
 import Navigation, { type EntreeNavigation, type OngletNavigation, type SectionNavigation } from "@/components/hub/navigation";
+import TutoInstallation, { BarreInstallation } from "@/components/hub/push/tuto-installation";
 import RafraichirSession from "@/components/hub/rafraichir-session";
 import { estAdmin, modulesAccessibles } from "@/hub/droits";
 import { compterIdeesAVoter } from "@/hub/idees/donnees";
 import { MODULES } from "@/hub/modules";
 import { exigerAccesHub, initiales, nomAffiche } from "@/hub/session";
+import { getPayloadClient } from "@/lib/payload";
 
 /**
  * Tout ce qui est sous /hub, sauf la connexion. La session est exigee ici,
@@ -23,6 +25,13 @@ export default async function LayoutPrive({ children }: Readonly<{ children: Rea
   const aVoter = ouverts.has("calendar") ? await compterIdeesAVoter(session.user) : 0;
   const avecBadge = (entree: EntreeNavigation): EntreeNavigation =>
     entree.route === "/hub/idees" && aVoter > 0 ? { ...entree, badge: aVoter } : entree;
+
+  // Un telephone deja abonne aux notifications a forcement le Hub installe :
+  // le tuto d'installation n'a plus rien a apprendre a cette personne.
+  const appareils = await getPayloadClient()
+    .then((payload) => payload.count({ collection: "push-subscriptions", where: { user: { equals: session.user.id } } }))
+    .then((r) => r.totalDocs)
+    .catch(() => 0);
 
   const accueil: EntreeNavigation = { nom: "Accueil", route: "/hub", icone: "house" };
 
@@ -67,6 +76,8 @@ export default async function LayoutPrive({ children }: Readonly<{ children: Rea
         onglets={onglets}
         horsMenu={horsMenu}
         lettres={initiales(session.user)}
+        tuto={<TutoInstallation appareilAbonne={appareils > 0} />}
+        tutoMobile={<BarreInstallation />}
         blocUtilisateur={
           <BlocUtilisateur
             nom={nomAffiche(session.user)}

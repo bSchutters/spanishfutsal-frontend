@@ -6,6 +6,7 @@ import {
   champSoiOuAdmin,
   editionModuleParFlux,
   filtreParFlux,
+  fluxInterdits,
   idsFluxAutorises,
   lectureDesFlux,
   lectureModuleParFlux,
@@ -147,5 +148,24 @@ describe("regles Payload", () => {
     expect(champSoiOuAdmin({ req: { user: lecteur }, id: 3 } as never)).toBe(false);
     expect(champSoiOuAdmin({ req: { user: admin }, id: 3 } as never)).toBe(true);
     expect(champSoiOuAdmin({ req: { user: lecteur } } as never)).toBe(false);
+  });
+});
+
+describe("fluxInterdits", () => {
+  it("laisse tout passer a un administrateur", () => {
+    expect(fluxInterdits(null, [1, 2, 3])).toEqual([]);
+  });
+
+  it("refuse un flux qui n'est pas ouvert a la personne", () => {
+    expect(fluxInterdits([10], [10, 12])).toEqual([12]);
+    expect(fluxInterdits([], [10])).toEqual([10]);
+  });
+
+  it("garde un flux que l'evenement portait deja", () => {
+    expect(fluxInterdits([10], [10, 12], [12])).toEqual([]);
+  });
+
+  it("compare les identifiants quel que soit leur type", () => {
+    expect(fluxInterdits(["10"], [10])).toEqual([]);
   });
 });

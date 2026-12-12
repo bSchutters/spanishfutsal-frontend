@@ -31,6 +31,7 @@ import {
 import { exigerModule } from "@/hub/session";
 import { genererJetonLien } from "@/hub/pack/acces";
 import { normaliserIban } from "@/hub/pack/iban";
+import { messageDErreur as messageDe } from "@/hub/erreurs";
 import { getPayloadClient } from "@/lib/payload";
 
 /**
@@ -40,12 +41,6 @@ import { getPayloadClient } from "@/lib/payload";
  * verifiee contient.
  */
 
-function messageDe(erreur: unknown): string {
-  if (erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string") {
-    return erreur.message;
-  }
-  return "L'enregistrement a échoué.";
-}
 
 /**
  * Plusieurs ecritures d'un seul tenant : toutes passent, ou aucune. Les

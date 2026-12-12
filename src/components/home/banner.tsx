@@ -7,7 +7,8 @@ export default function Banner() {
       <div className="absolute w-full h-full mask-b-from-100%">
         <Image
           src="/assets/images/webp/imageHome.webp"
-          alt="Spain Picture"
+          // Fond du titre : decorative, les lecteurs d'ecran la passent.
+          alt=""
           fill
           // Image la plus grande du premier ecran : elle porte le LCP, donc elle
           // est prechargee au lieu d'etre differee.

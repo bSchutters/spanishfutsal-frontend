@@ -1,4 +1,5 @@
 import type { Payload } from "payload";
+import { unDoc } from "@/hub/source";
 
 /**
  * Le menage des visuels : une fois un post publie depuis quinze jours, ses
@@ -31,8 +32,6 @@ export function visuelsAEffacer(posts: PostAvecVisuels[], maintenant: Date, jour
   return [...porteurs.entries()].filter(([, liste]) => liste.every(perime)).map(([id]) => id);
 }
 
-type Doc = Record<string, unknown> & { id: number | string };
-
 const ids = (relations: unknown): number[] =>
   Array.isArray(relations)
     ? relations.map((r) => Number(typeof r === "object" && r ? (r as { id?: unknown }).id : r)).filter((n) => !Number.isNaN(n))
@@ -48,7 +47,7 @@ export async function nettoyerVisuels(payload: Payload, maintenant = new Date())
     depth: 0,
     select: { status: true, starts_at: true, visuals: true },
   });
-  const candidats = new Set(perimes.flatMap((p) => ids((p as Doc).visuals)));
+  const candidats = new Set(perimes.flatMap((p) => ids(unDoc(p).visuals)));
   if (candidats.size === 0) return { candidats: 0, effaces: 0 };
 
   // Tous les posts qui portent l'un de ces visuels, publies ou non : la regle se juge sur l'ensemble.
@@ -62,9 +61,9 @@ export async function nettoyerVisuels(payload: Payload, maintenant = new Date())
   const aEffacer = visuelsAEffacer(
     porteurs.map((p) => ({
       id: Number(p.id),
-      statut: (p as Doc).status as string | null,
-      debut: String((p as Doc).starts_at ?? ""),
-      visuelIds: ids((p as Doc).visuals).filter((id) => candidats.has(id)),
+      statut: unDoc(p).status as string | null,
+      debut: String(unDoc(p).starts_at ?? ""),
+      visuelIds: ids(unDoc(p).visuals).filter((id) => candidats.has(id)),
     })),
     maintenant,
   );

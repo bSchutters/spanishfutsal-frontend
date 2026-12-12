@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChartColumn, ChevronDown, House, Lightbulb, ListTodo, Megaphone, Radio, Shirt, ShoppingBag, UserRound, Users } from "lucide-react";
+import { CalendarDays, ChartColumn, ChevronDown, House, Lightbulb, ListTodo, Megaphone, Radio, Shirt, ShoppingBag, Trophy, UserRound, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { IconeEntree } from "@/hub/modules";
 import { cn } from "@/lib/utils";
+import { NOM_DU_CLUB, NOM_DU_HUB } from "@/hub/club";
 import { abonnerReplis, basculerRepli, lireReplisMemorises, replisServeur } from "./replis";
 
 export type IconeNavigation = IconeEntree | "house" | "user";
@@ -50,6 +51,7 @@ const ICONES: Record<IconeNavigation, typeof House> = {
   "shopping-bag": ShoppingBag,
   shirt: Shirt,
   megaphone: Megaphone,
+  trophy: Trophy,
   user: UserRound,
 };
 
@@ -85,6 +87,8 @@ export default function Navigation({
   horsMenu,
   lettres,
   blocUtilisateur,
+  tuto,
+  tutoMobile,
 }: {
   sections: SectionNavigation[];
   onglets: OngletNavigation[];
@@ -93,6 +97,10 @@ export default function Navigation({
   /** Les initiales de la personne connectee, qui menent a son profil. */
   lettres: string;
   blocUtilisateur: ReactNode;
+  /** Le tuto d'installation, juste au-dessus du compte. */
+  tuto?: ReactNode;
+  /** Le meme tuto sur telephone, juste au-dessus des onglets. */
+  tutoMobile?: ReactNode;
 }) {
   const pathname = usePathname();
   // Les entrees repliees par la personne : leurs sous-entrees se cachent.
@@ -107,7 +115,7 @@ export default function Navigation({
   const courante =
     toutes.find((entree) => entree.route === active) ??
     horsMenu.find((entree) => entree.route === routeActive(pathname, horsMenu));
-  const titre = pages.length > 0 ? ongletActif?.nom : courante && courante.route !== "/hub" ? courante.nom : "Hub UDA";
+  const titre = pages.length > 0 ? ongletActif?.nom : courante && courante.route !== "/hub" ? courante.nom : NOM_DU_HUB;
 
   return (
     <>
@@ -115,8 +123,8 @@ export default function Navigation({
         <Link href="/hub" className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
           <Image src="/assets/images/svg/logo-asturiana.svg" alt="" width={28} height={28} className="size-7" />
           <span className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold text-sidebar-foreground">Hub UDA</span>
-            <span className="text-[11px] text-muted-foreground">UD Asturiana</span>
+            <span className="text-sm font-semibold text-sidebar-foreground">{NOM_DU_HUB}</span>
+            <span className="text-[11px] text-muted-foreground">{NOM_DU_CLUB}</span>
           </span>
         </Link>
 
@@ -206,6 +214,7 @@ export default function Navigation({
           ))}
         </nav>
 
+        {tuto}
         <div className="border-t border-sidebar-border p-2">{blocUtilisateur}</div>
       </aside>
 
@@ -256,6 +265,7 @@ export default function Navigation({
       {/* Dernier etage de la colonne du gabarit (order-last la place apres le
           contenu), et non plus posee par-dessus : elle ne peut ni flotter au
           milieu de l'ecran ni recouvrir la fin d'une page. */}
+      {tutoMobile}
       <nav
         aria-label="Menu du Hub"
         className="zone-sure-basse order-last shrink-0 border-t border-sidebar-border bg-sidebar md:hidden"

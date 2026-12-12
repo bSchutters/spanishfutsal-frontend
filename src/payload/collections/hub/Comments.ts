@@ -1,12 +1,13 @@
-import type { Access, CollectionConfig } from 'payload'
+import { Forbidden, type Access, type CollectionConfig } from 'payload'
 
-import { estAdmin, lectureModule } from '@/hub/droits'
+import { estAdmin, lectureModule, peutLire } from '@/hub/droits'
 import { adminHub } from './partage'
 
 /** L'auteur retouche ou retire son commentaire, l'administrateur retire n'importe lequel. */
 const auteurOuAdmin: Access = ({ req: { user } }) => {
   if (estAdmin(user)) return true
-  if (!user) return false
+  // Un membre qui a perdu le calendrier ne touche plus a ses anciens commentaires.
+  if (!user || !peutLire(user, 'calendar')) return false
   return { author: { equals: user.id } }
 }
 
@@ -29,6 +30,21 @@ export const Comments: CollectionConfig = {
     delete: auteurOuAdmin,
   },
   hooks: {
+    beforeValidate: [
+      // On ne commente que ce qu'on a le droit de lire. Le Hub le verifiait
+      // dans son action ; l'API de Payload, elle, acceptait n'importe quelle cible.
+      async ({ data, req, operation }) => {
+        if (operation !== 'create' || !req.user || estAdmin(req.user)) return data
+        const cible = data?.target as { relationTo?: 'events' | 'ideas'; value?: unknown } | undefined
+        const id = typeof cible?.value === 'object' && cible.value !== null ? (cible.value as { id?: unknown }).id : cible?.value
+        if (!cible?.relationTo || (typeof id !== 'number' && typeof id !== 'string')) throw new Forbidden()
+        const lisible = await req.payload
+          .findByID({ collection: cible.relationTo, id, depth: 0, overrideAccess: false, user: req.user, req, disableErrors: true })
+          .catch(() => null)
+        if (!lisible) throw new Forbidden()
+        return data
+      },
+    ],
     beforeChange: [
       ({ data, req, operation }) => {
         if (operation === 'create' && req.user) {
@@ -46,6 +62,8 @@ export const Comments: CollectionConfig = {
       required: true,
       index: true,
       label: 'Cible',
+      // Un commentaire ne change pas de cible apres coup.
+      access: { update: () => false },
     },
     {
       name: 'author',
@@ -55,6 +73,6 @@ export const Comments: CollectionConfig = {
       access: { update: () => false },
       admin: { readOnly: true },
     },
-    { name: 'content', type: 'textarea', required: true, label: 'Contenu' },
+    { name: 'content', type: 'textarea', required: true, label: 'Contenu', maxLength: 2000 },
   ],
 }

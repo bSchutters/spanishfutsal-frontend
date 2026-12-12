@@ -2,12 +2,15 @@ import { TZDate } from "@date-fns/tz";
 import { differenceInMinutes, format, isValid } from "date-fns";
 import { fr } from "date-fns/locale";
 
+import { FUSEAU_DU_CLUB, instantDansLeFuseau } from "@/lib/fuseau";
+
 /**
- * Tout calcul de fuseau du Hub passe par ici. Les dates sont stockees en UTC
+ * Tout calcul de fuseau du Hub passe par ici, et l'instant d'une heure belge
+ * par `lib/fuseau.ts`, partage avec le site. Les dates sont stockees en UTC
  * et lues, affichees et saisies dans le fuseau du club : une rencontre a
  * 22h00 reste a 22h00 quel que soit le serveur, Vercel tournant en UTC.
  */
-export const FUSEAU = "Europe/Brussels";
+export const FUSEAU = FUSEAU_DU_CLUB;
 
 export type DateEntree = Date | string | number;
 
@@ -81,8 +84,8 @@ export function composerDateHeure(jour: string, heure: string, fuseau = FUSEAU):
   const md = /^(\d{4})-(\d{2})-(\d{2})/.exec(jour);
   const mh = /^(\d{2}):(\d{2})/.exec(heure);
   if (!md || !mh) return null;
-  const date = new TZDate(Number(md[1]), Number(md[2]) - 1, Number(md[3]), Number(mh[1]), Number(mh[2]), 0, 0, fuseau);
-  return isValid(date) ? new Date(date.getTime()) : null;
+  const instant = instantDansLeFuseau(Number(md[1]), Number(md[2]), Number(md[3]), Number(mh[1]), Number(mh[2]), fuseau);
+  return Number.isNaN(instant) ? null : new Date(instant);
 }
 
 /**

@@ -1,7 +1,7 @@
 import Image from "@/components/image-avec-repli";
 import Link from "next/link";
 import { Separator } from "../ui/separator";
-import { getSponsors, sponsorLinks } from "@/lib/getSponsors";
+import { getSponsors } from "@/lib/getSponsors";
 
 /**
  * Composant serveur : les logos sont dans le HTML des la premiere frame. En
@@ -12,13 +12,14 @@ export default async function Footer() {
   const sponsors = await getSponsors();
 
   return (
-    <footer className="bg-spanish-bg-dark text-white lg:py-16 py-10 w-full flex flex-col lg:gap-8 gap-6">
+    <footer className="bords-surs bg-spanish-bg-dark text-white lg:py-16 py-10 w-full flex flex-col lg:gap-8 gap-6">
       <div className="container mx-auto flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-0">
-        <Link href="/" className="flex items-center gap-4">
+        <Link href="/" className="flex shrink-0 items-center gap-4 whitespace-nowrap">
           <div>
             <Image
               src="/assets/images/svg/logo-asturiana.svg"
-              alt="Logo"
+              // Le nom du club est ecrit juste a cote, dans le meme lien.
+              alt=""
               width={0}
               height={0}
               className="w-20 h-20"
@@ -29,7 +30,7 @@ export default async function Footer() {
             <p className="tracking-[0.2em] -mt-2 font-semibold">FUTSAL</p>
           </div>
         </Link>
-        <div className="flex flex-col lg:items-end items-center gap-4 lg:gap-2 max-w-full w-full lg:w-auto">
+        <div className="flex min-w-0 flex-col lg:items-end items-center gap-4 lg:gap-2 max-w-full w-full lg:w-auto">
           {/* Le bandeau montre sponsors et partenaires confondus : l'intitule
               doit couvrir les deux. Il reprend celui de la page /sponsors. */}
           <p className="font-bold font-marjorie italic">Ils nous soutiennent</p>
@@ -42,13 +43,14 @@ export default async function Footer() {
               ? sponsors.map((sponsor) => {
                   // Le bandeau n'affiche qu'un lien : le site s'il existe,
                   // sinon le premier reseau renseigne.
-                  const href = sponsorLinks(sponsor.links)[0]?.url ?? null;
+                  // `getSponsors` a deja mis les liens en liste ordonnee.
+                  const href = sponsor.links[0]?.url ?? null;
                   // Chaque logo dans un cadre fixe, 108 x 36 puis 120 x 40, ou il tient
                   // sans deformation. Avec une largeur et une hauteur de 120 x 40 donnees a
                   // l'image, un logo carre ou en hauteur s'affichait a la hauteur prevue
                   // mais pas a la largeur annoncee, et Next avertissait en console.
                   const logoEl = sponsor.logo ? (
-                    <span className="relative block h-9 w-[108px] max-w-full sm:h-10 sm:w-[120px]">
+                    <span className="relative block h-9 w-full max-w-[108px] sm:h-10 sm:max-w-[120px] lg:w-[120px]">
                       <Image
                         src={sponsor.logo}
                         alt={sponsor.name}
@@ -69,11 +71,14 @@ export default async function Footer() {
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
+                      // A 320 px, une case de la grille fait moins que le logo :
+                      // le lien prend la case, le logo s'y range.
+                      className="flex w-full justify-center lg:w-auto"
                     >
                       {logoEl}
                     </Link>
                   ) : (
-                    <div key={sponsor.id}>{logoEl}</div>
+                    <div key={sponsor.id} className="flex w-full justify-center lg:w-auto">{logoEl}</div>
                   );
                 })
               : null}
@@ -93,7 +98,7 @@ export default async function Footer() {
           . Tous droits réservés.
         </p>
 
-        <div className="flex gap-4">
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
           <Link
             href="https://instagram.com/asturiana_ud"
             target="_blank"
@@ -109,6 +114,12 @@ export default async function Footer() {
             className="hover:text-spanish-accent-dark transition-colors"
           >
             Youtube
+          </Link>
+          <Link
+            href="/confidentialite"
+            className="hover:text-spanish-accent-dark transition-colors"
+          >
+            Confidentialité
           </Link>
           {/* L'entree de l'espace prive du club, discrete : elle ne concerne
               que les membres, qui savent qu'elle est la. */}

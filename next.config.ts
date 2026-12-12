@@ -170,23 +170,14 @@ const nextConfig: NextConfig = {
     ],
     remotePatterns: [
       {
-        protocol: "http",
-        hostname: "localhost",
-      },
-      {
+        // Le magasin Blob du club, et lui seul. Avec le joker
+        // `*.public.blob.vercel-storage.com`, n'importe qui pouvait faire
+        // transformer par ce site les images de son propre magasin et vider le
+        // quota mensuel. Si le magasin change, cette ligne change avec lui.
+        // Plus aucune image ne vient de localhost, de l'ancien Strapi ou de
+        // YouTube : ces trois hotes ont ete retires.
         protocol: "https",
-        hostname: "strapi.sbryan.studio",
-      },
-      {
-        protocol: "https",
-        hostname: "*.public.blob.vercel-storage.com",
-      },
-      {
-        // Vignettes des diffusions. Elles passent par le proxy d'images plutot
-        // que d'etre chargees directement : la page n'appelle ainsi aucun
-        // serveur de Google avant que le visiteur ne lance le lecteur.
-        protocol: "https",
-        hostname: "i.ytimg.com",
+        hostname: "bdauydoszagg3yx9.public.blob.vercel-storage.com",
       },
     ],
   },

@@ -79,10 +79,40 @@ export function texteDeLAnnonce(annonce: Pick<AnnonceDeRetard, "heure" | "messag
   const message = annonce.message?.trim();
   if (message) return message;
   const genre = annonce.genre ?? "arrive";
-  if (genre === "annule") return "Match annulé, pas de live ce soir";
+  if (genre === "annule") return "Match annulé, pas de live";
   if (genre === "incertain") return "Match incertain, plus d'infos bientôt";
   if (annonce.heure) return `Le live arrive vers ${heureLisible(annonce.heure)}`;
   return "Le live arrive";
+}
+
+/**
+ * L'annonce a montrer avant que la fenetre du match ne s'ouvre.
+ *
+ * Un forfait s'apprend parfois la veille, parfois des heures avant le coup
+ * d'envoi. Ceux qui passent sur le site doivent le lire tout de suite : un
+ * match incertain ou annule se dit des que l'annonce est posee dans le Hub,
+ * quel que soit le jour (decision du 12/12/2026). « Le live arrive », lui,
+ * attend la fenetre : le promettre a l'avance n'aurait pas de sens.
+ */
+export function annoncePosee({
+  annonce,
+  matchId,
+  coupDEnvoi,
+  maintenant,
+}: {
+  annonce: AnnonceDeRetard | null;
+  matchId: number;
+  coupDEnvoi: number;
+  maintenant: number;
+}): Attente | null {
+  if (!annonce || annonce.matchId !== matchId) return null;
+
+  const genre = annonce.genre ?? "arrive";
+  if (genre === "arrive") return null;
+
+  if (maintenant >= coupDEnvoi) return null;
+
+  return { texte: texteDeLAnnonce(annonce), annonce: true, genre };
 }
 
 /**

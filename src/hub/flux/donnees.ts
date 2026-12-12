@@ -5,6 +5,7 @@ import { chargerDurees, finOuParDefaut } from "@/hub/calendrier/duree";
 import { lexicalVersTexte } from "@/hub/texte";
 import { getPayloadClient } from "@/lib/payload";
 import type { EvenementIcal, FluxIcal, ReglagesIcal } from "./ical";
+import { premierDoc, unDoc } from "@/hub/source";
 
 /**
  * La lecture cote serveur pour les flux iCal. Le jeton est la seule cle :
@@ -13,8 +14,6 @@ import type { EvenementIcal, FluxIcal, ReglagesIcal } from "./ical";
  */
 
 export type FluxCharge = FluxIcal & { id: number; description: string | null; color: string | null; token: string };
-
-type Doc = Record<string, unknown> & { id: number | string };
 
 export async function chargerFluxParJeton(token: string): Promise<FluxCharge | null> {
   if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return null;
@@ -25,7 +24,7 @@ export async function chargerFluxParJeton(token: string): Promise<FluxCharge | n
     limit: 1,
     depth: 0,
   });
-  const doc = docs[0] as Doc | undefined;
+  const doc = premierDoc(docs);
   if (!doc) return null;
   const options = (doc.options as FluxIcal["options"] | undefined) ?? {};
   return {
@@ -105,7 +104,7 @@ export async function chargerEvenementsDuFlux(
   ]);
 
   return docs.map((brut) => {
-    const doc = brut as Doc;
+    const doc = unDoc(brut);
     const type = doc.type as { category?: string } | number | null;
     const categorie = (typeof type === "object" && type ? type.category : "other") as EvenementIcal["categorie"];
     const reseaux = (Array.isArray(doc.networks) ? doc.networks : []).map(nomDe).filter((n): n is string => !!n);
@@ -147,7 +146,7 @@ export async function chargerEvenementsDuFlux(
 export async function chargerFluxParId(id: number): Promise<{ token: string; name: string } | null> {
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: "feeds", where: { id: { equals: id } }, limit: 1, depth: 0 });
-  const doc = docs[0] as Doc | undefined;
+  const doc = premierDoc(docs);
   return doc ? { token: String(doc.token), name: String(doc.name ?? "") } : null;
 }
 

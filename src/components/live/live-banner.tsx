@@ -150,7 +150,7 @@ export default function LiveBanner() {
       <div
         ref={bandeau}
         role="status"
-        className="flex items-center gap-3 bg-spanish-accent-2 py-2 pe-3 ps-28 text-spanish-bg-dark-minus sm:gap-4 sm:pe-8 md:ps-32"
+        className="flex items-center gap-3 bg-spanish-accent-2 py-2 pe-[max(0.75rem,env(safe-area-inset-right))] ps-[calc(7rem+env(safe-area-inset-left))] text-spanish-bg-dark-minus sm:gap-4 sm:pe-[max(2rem,env(safe-area-inset-right))] md:ps-[calc(8rem+env(safe-area-inset-left))]"
       >
         <span className="hidden shrink-0 items-center gap-2 text-xs font-bold uppercase italic sm:flex">
           <span aria-hidden className="size-2 rounded-full bg-spanish-bg-dark-minus" />
@@ -162,8 +162,9 @@ export default function LiveBanner() {
         </span>
 
         {/* La phrase est l'essentiel : sur telephone elle reste seule, sur
-            deux lignes au plus, plutot que tronquee. */}
-        <span className="line-clamp-2 min-w-0 text-xs font-semibold leading-tight sm:ms-auto sm:line-clamp-1 sm:text-sm">
+            trois lignes au plus : a deux, un message de 80 caracteres
+            perdait sa fin, donc l'heure. */}
+        <span className="line-clamp-3 min-w-0 text-xs font-semibold leading-tight sm:ms-auto sm:line-clamp-1 sm:text-sm">
           {attente.texte}
         </span>
       </div>
@@ -184,7 +185,7 @@ export default function LiveBanner() {
       //
       // Le blason de la navigation deborde sous la barre : le contenu commence
       // apres lui, faute de quoi il passerait dessous.
-      className="flex items-center gap-3 bg-red-600 py-2 pe-3 ps-28 text-white sm:gap-4 sm:pe-8 md:ps-32"
+      className="flex items-center gap-3 bg-red-600 py-2 pe-[max(0.75rem,env(safe-area-inset-right))] ps-[calc(7rem+env(safe-area-inset-left))] text-white sm:gap-4 sm:pe-[max(2rem,env(safe-area-inset-right))] md:ps-[calc(8rem+env(safe-area-inset-left))]"
     >
       <span className="flex shrink-0 items-center gap-2 text-xs font-bold uppercase italic">
         <PointDirect />
