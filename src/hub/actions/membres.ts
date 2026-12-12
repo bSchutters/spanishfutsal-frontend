@@ -104,6 +104,10 @@ export async function nouveauMotDePasseMembre(id: unknown): Promise<Resultat<{ m
   // Un mot de passe refait ferme toutes les sessions du compte : c'est ce
   // qu'on attend apres une perte ou un vol.
   await fermerSessions(payload, id).catch((erreur) => console.error("Hub : fermeture des sessions echouee", erreur));
+  // Ses appareils aussi : celui qui a ete perdu ne recoit plus les notifications.
+  await payload
+    .delete({ collection: "push-subscriptions", where: { user: { equals: id } }, depth: 0 })
+    .catch((erreur) => console.error("Hub : retrait des appareils echoue", erreur));
   return { ok: true, donnees: { membre: existant, motDePasse } };
 }
 

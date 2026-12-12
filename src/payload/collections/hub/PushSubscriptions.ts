@@ -1,4 +1,4 @@
-import type { Access, CollectionConfig } from 'payload'
+import { Forbidden, type Access, type CollectionConfig } from 'payload'
 
 import { accesHub, champAdmin, estAdmin } from '@/hub/droits'
 import { estAdressePush } from '@/hub/rappels/adresse-push'
@@ -32,9 +32,12 @@ export const PushSubscriptions: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
-      ({ data, req, operation }) => {
+      async ({ data, req, operation }) => {
         if (operation === 'create' && req.user && !estAdmin(req.user)) {
           data.user = req.user.id
+          // Le meme plafond que dans le Hub, pour qui passerait par l'API.
+          const { totalDocs } = await req.payload.count({ collection: 'push-subscriptions', where: { user: { equals: req.user.id } }, req })
+          if (totalDocs >= 20) throw new Forbidden()
         }
         return data
       },

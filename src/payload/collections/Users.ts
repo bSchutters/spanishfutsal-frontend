@@ -108,6 +108,9 @@ export const Users: CollectionConfig = {
         const perdSonRoleAdmin =
           originalDoc.role === 'admin' && data.role !== undefined && data.role !== 'admin'
         if (!perdSonRoleAdmin) return data
+        // Le rang de super-administrateur part avec le role : sinon il
+        // revenait tout seul le jour ou le role etait rendu.
+        data.super_admin = false
 
         if (req.user && String(req.user.id) === String(originalDoc.id)) {
           throw new APIError(

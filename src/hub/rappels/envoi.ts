@@ -59,7 +59,7 @@ export async function envoyerA(
   if (!estAdressePush(abonnement.endpoint)) return { ok: false, erreur: "Adresse refusee", retire: false };
   const cible: PushSubscription = { endpoint: abonnement.endpoint, keys: abonnement.keys };
   try {
-    await webPush.sendNotification(cible, JSON.stringify(message), { TTL: 60 * 60, urgency: "high" });
+    await webPush.sendNotification(cible, JSON.stringify(message), { TTL: 60 * 60, urgency: "high", timeout: 5000 });
     await payload.update({
       collection: "push-subscriptions",
       id: abonnement.id,
@@ -146,7 +146,8 @@ async function chargerReglages(payload: Payload): Promise<ReglagesRappels> {
 async function chargerPersonnes(payload: Payload): Promise<DestinatairePotentiel[]> {
   const [{ docs: utilisateurs }, { docs: abonnements }] = await Promise.all([
     payload.find({ collection: "users", limit: 200, depth: 0 }),
-    payload.find({ collection: "push-subscriptions", limit: 1000, depth: 0, select: { user: true } }),
+    // Tous les appareils : une page tronquee retirait des membres de la liste.
+    payload.find({ collection: "push-subscriptions", pagination: false, depth: 0, select: { user: true } }),
   ]);
   const compte = new Map<number, number>();
   for (const a of abonnements) {
