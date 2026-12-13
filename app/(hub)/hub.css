@@ -38,6 +38,11 @@ html.hub {
   --sidebar-border: rgb(255 255 255 / 0.08);
   --sidebar-ring: var(--spanish-accent);
   --radius: 0.5rem;
+
+  /* Les deux teintes de sens du Hub, hors palette shadcn : ce qui va bien,
+     ce qui demande un regard. Le rouge est --destructive. */
+  --hub-positif: #7bd389;
+  --hub-attention: #f2c14e;
 }
 
 /*
@@ -85,6 +90,89 @@ html.hub .defile-sans-barre::-webkit-scrollbar {
   display: none;
 }
 
+/*
+ * Sur telephone, le Hub doit se comporter comme une app installee :
+ * - pas de rectangle gris au toucher, le signe le plus visible d'un site web ;
+ *   les boutons s'enfoncent deja, les liens et les autres boutons palissent
+ *   sous le doigt (ci-dessous) ;
+ * - pas de rebond de toute la page quand une liste arrive au bout : seule la
+ *   zone de contenu defile, et c'est elle qui rebondit (pages privees
+ *   seulement, la page du Pack des joueurs reste un document) ;
+ * - pas de selection du libelle ni de menu contextuel sur un appui long, et
+ *   pas d'attente d'un double toucher avant le clic.
+ * La hauteur de la barre d'onglets sert aux toasts, qui passent au-dessus.
+ */
+html.hub:has([data-hub-prive]) {
+  overscroll-behavior: none;
+}
+
+html.hub {
+  -webkit-tap-highlight-color: transparent;
+  --hauteur-barre-hub: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (width >= 48rem) {
+  html.hub {
+    --hauteur-barre-hub: 0px;
+  }
+}
+
+html.hub :is(button, [role="button"], nav a) {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Le jour choisi dans le calendrier du telephone. */
+html.hub .jour-choisi {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+@media (pointer: coarse) {
+  html.hub :is(a, button):not([data-slot="button"]):active {
+    opacity: 0.7;
+  }
+
+  /* Au doigt, un controle fait 44 px : la taille sous laquelle on rate sa
+     cible une fois sur deux. Les boutons du Hub en font 28 a 36, dessines
+     pour une souris, et le restent a la souris. Seule la hauteur minimale
+     change : le texte, les marges et la largeur d'un bouton a libelle ne
+     bougent pas. Le calendrier a ses propres boutons (voir plus bas). */
+  html.hub
+    :is(
+      [data-slot="button"],
+      [data-slot="select-trigger"],
+      [data-slot="tabs-trigger"],
+      [data-slot="toggle"],
+      [data-slot="toggle-group-item"],
+      [data-slot="dialog-close"],
+      [data-slot="dropdown-menu-item"],
+      [data-slot="select-item"]
+    ) {
+    min-height: 2.75rem;
+  }
+
+  /* La barre d'onglets fait 36 px de haut : elle grandit avec ses onglets,
+     sinon l'onglet actif depasse de son fond en haut et en bas. */
+  html.hub [data-slot="tabs-list"] {
+    height: auto;
+  }
+
+  /* Un bouton sans libelle, une icone seule ou une croix, est carre. */
+  html.hub :is([data-slot="button"], [data-slot="dialog-close"]):not(:has(> :not(svg, .sr-only))) {
+    min-width: 2.75rem;
+  }
+
+  /* Les boutons ecrits a la main : plus et moins d'un compteur, croix d'une
+     etiquette. */
+  html.hub main button:not([data-slot], [class*="fc-"]) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
 /* Les barres du mobile passent sous l'encoche et la barre d'accueil des iPhone. */
 html.hub .zone-sure-basse {
   padding-bottom: env(safe-area-inset-bottom);
@@ -118,5 +206,53 @@ html.hub [data-slot="form-item"] {
    loin des bords pour que l'app installee ne les glisse pas sous la barre
    d'etat ou le Dynamic Island (centree, la marge en haut vaut celle du bas). */
 html.hub .fenetre-hub {
+  /* En bout de liste, le defilement s'arrete dans la fenetre au lieu
+     d'entrainer la page derriere. */
+  overscroll-behavior: contain;
   max-height: calc(100dvh - 2rem - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+}
+
+/* La silhouette de chargement d'une page (loading.tsx) attend 150 ms avant
+   de se montrer : en dessous, la page est deja la et elle ne ferait que
+   clignoter. */
+html.hub .attente-hub {
+  animation: attente-hub-apparait 200ms ease-out 150ms both;
+}
+
+@keyframes attente-hub-apparait {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * Une grille sans colonnes declarees (une seule colonne sur telephone) donne a
+ * sa colonne la largeur de son contenu le plus long : un titre de match fait
+ * pour etre tronque poussait alors tout le bloc hors de l'ecran. La colonne
+ * implicite prend ici la largeur disponible, et rien de plus.
+ */
+html.hub .grid {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+/*
+ * L'app installee sur iPhone, barre d'etat translucide : iOS annonce une
+ * fenetre plus courte que l'ecran, de la hauteur de la barre d'etat, et le
+ * gabarit accroche aux quatre bords s'arretait avant le bas, laissant une
+ * bande vide sous les onglets. Deux parades, sans effet ailleurs :
+ * - le gabarit fait au moins la hauteur que l'unite dvh annonce, juste dans
+ *   ce cas-la ;
+ * - la page est rallongee de la hauteur de la barre d'etat, ce qui amene iOS
+ *   a recalculer sa fenetre a la taille de l'ecran. Elle ne defile pas pour
+ *   autant : rien n'y defile jamais, seul le contenu le fait.
+ */
+html.hub .gabarit-hub {
+  min-height: 100dvh;
+}
+
+@media (display-mode: standalone) {
+  html.hub:has([data-hub-prive]) {
+    min-height: calc(100% + env(safe-area-inset-top));
+    overflow: hidden;
+  }
 }

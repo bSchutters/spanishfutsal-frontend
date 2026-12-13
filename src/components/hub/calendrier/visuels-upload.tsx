@@ -1,10 +1,11 @@
 "use client";
 
-import { FileVideo, ImagePlus, Loader2, X } from "lucide-react";
+import { FileVideo, ImagePlus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { Visuel } from "@/hub/calendrier/donnees";
 
 /**
@@ -108,7 +109,7 @@ export default function VisuelsUpload({
           onChange={(e) => void deposer(e.target.files)}
         />
         <Button type="button" variant="hubSecondary" size="sm" disabled={enCours > 0} onClick={() => entree.current?.click()}>
-          {enCours > 0 ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+          {enCours > 0 ? <Spinner aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           {enCours > 0 ? `Dépôt en cours (${enCours})…` : "Ajouter des visuels"}
         </Button>
         <span className="text-xs text-muted-foreground">Images et vidéos, gardées telles quelles.</span>

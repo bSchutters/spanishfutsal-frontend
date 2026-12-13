@@ -27,6 +27,10 @@ import * as migration_20261007_125944_pack_ligne_commande_joma from './20261007_
 import * as migration_20261008_105929_pack_paiement from './20261008_105929_pack_paiement';
 import * as migration_20261008_150247_pack_qui_commande from './20261008_150247_pack_qui_commande';
 import * as migration_20261015_124530_pack_paiement from './20261015_124530_pack_paiement';
+import * as migration_20261211_142543_live_annonce_retard from './20261211_142543_live_annonce_retard';
+import * as migration_20261211_152102_live_annonce_genre from './20261211_152102_live_annonce_genre';
+import * as migration_20261212_095737_matchs_buts_sans_auteur from './20261212_095737_matchs_buts_sans_auteur';
+import * as migration_20261212_132351_payload_3_90 from './20261212_132351_payload_3_90';
 
 export const migrations = [
   {
@@ -172,6 +176,26 @@ export const migrations = [
   {
     up: migration_20261015_124530_pack_paiement.up,
     down: migration_20261015_124530_pack_paiement.down,
-    name: '20261015_124530_pack_paiement'
+    name: '20261015_124530_pack_paiement',
+  },
+  {
+    up: migration_20261211_142543_live_annonce_retard.up,
+    down: migration_20261211_142543_live_annonce_retard.down,
+    name: '20261211_142543_live_annonce_retard',
+  },
+  {
+    up: migration_20261211_152102_live_annonce_genre.up,
+    down: migration_20261211_152102_live_annonce_genre.down,
+    name: '20261211_152102_live_annonce_genre',
+  },
+  {
+    up: migration_20261212_095737_matchs_buts_sans_auteur.up,
+    down: migration_20261212_095737_matchs_buts_sans_auteur.down,
+    name: '20261212_095737_matchs_buts_sans_auteur',
+  },
+  {
+    up: migration_20261212_132351_payload_3_90.up,
+    down: migration_20261212_132351_payload_3_90.down,
+    name: '20261212_132351_payload_3_90'
   },
 ];

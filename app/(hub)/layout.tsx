@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 
 import ToasterHub from "@/components/hub/toaster";
+import { NOM_DU_HUB } from "@/hub/club";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,12 +23,12 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Hub UDA", template: "%s · Hub UDA" },
-  applicationName: "Hub UDA",
+  title: { default: NOM_DU_HUB, template: `%s · ${NOM_DU_HUB}` },
+  applicationName: NOM_DU_HUB,
   // Espace prive : aucun moteur n'a rien a y faire, en plus de robots.txt et
   // de l'en-tete X-Robots-Tag poses dans next.config.ts.
   robots: { index: false, follow: false, nocache: true },
-  appleWebApp: { title: "Hub UDA", statusBarStyle: "black-translucent" },
+  appleWebApp: { title: NOM_DU_HUB, statusBarStyle: "black-translucent" },
   // Le manifeste propre au Hub : « Sur l'ecran d'accueil » installe le Hub, pas le site.
   manifest: "/hub/manifest.webmanifest",
   icons: { apple: "/hub/icone/180?fond=1" },

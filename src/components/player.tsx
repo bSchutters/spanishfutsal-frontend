@@ -2,10 +2,11 @@
 
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/image-avec-repli";
 import { useEffect, useId, useRef, useState } from "react";
+import { accorder } from "@/lib/pluriel";
 import { libelleStaff, surLaFeuille, type Poste } from "@/lib/postes";
-import BoxModule from "./layout/boxModule";
+import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 
 interface PlayerStats {
@@ -66,13 +67,15 @@ export default function Player({
     setIsStatsOpen(ouvrir);
   }
 
+  const aUnNumero = number !== null && number !== undefined;
+
   function shortenName(name: string): string {
     if (!name) return "";
     return name.charAt(0).toUpperCase() + ".";
   }
 
   return (
-    <BoxModule
+    <Card
       className={cn(
         "relative lg:w-72 flex flex-col items-center justify-center overflow-hidden",
         className,
@@ -120,37 +123,37 @@ export default function Player({
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.matchesPlayed}
                 </p>
-                <p className="text-xs uppercase">matchs joués</p>
+                <p className="text-xs uppercase">{accorder(stats?.matchesPlayed, "match joué", "matchs joués")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.cleanSheets}
                 </p>
-                <p className="text-xs uppercase">clean sheets</p>
+                <p className="text-xs uppercase">{accorder(stats?.cleanSheets, "clean sheet", "clean sheets")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.yellowCards}
                 </p>
-                <p className="text-xs uppercase">carton jaune</p>
+                <p className="text-xs uppercase">{accorder(stats?.yellowCards, "carton jaune", "cartons jaunes")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.redCards}
                 </p>
-                <p className="text-xs uppercase">carton rouge</p>
+                <p className="text-xs uppercase">{accorder(stats?.redCards, "carton rouge", "cartons rouges")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.goals}
                 </p>
-                <p className="text-xs uppercase">goals</p>
+                <p className="text-xs uppercase">{accorder(stats?.goals, "goal", "goals")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.assists}
                 </p>
-                <p className="text-xs uppercase">assists</p>
+                <p className="text-xs uppercase">{accorder(stats?.assists, "assist", "assists")}</p>
               </div>
             </div>
           ) : (
@@ -160,40 +163,41 @@ export default function Player({
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.matchesPlayed}
                 </p>
-                <p className="text-xs uppercase">matchs joués</p>
+                <p className="text-xs uppercase">{accorder(stats?.matchesPlayed, "match joué", "matchs joués")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.goals}
                 </p>
-                <p className="text-xs uppercase">goals</p>
+                <p className="text-xs uppercase">{accorder(stats?.goals, "goal", "goals")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.assists}
                 </p>
-                <p className="text-xs uppercase">assists</p>
+                <p className="text-xs uppercase">{accorder(stats?.assists, "assist", "assists")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.yellowCards}
                 </p>
-                <p className="text-xs uppercase">carton jaune</p>
+                <p className="text-xs uppercase">{accorder(stats?.yellowCards, "carton jaune", "cartons jaunes")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-2xl font-marjorie font-bold italic">
                   {stats?.redCards}
                 </p>
-                <p className="text-xs uppercase">carton rouge</p>
+                <p className="text-xs uppercase">{accorder(stats?.redCards, "carton rouge", "cartons rouges")}</p>
               </div>
             </div>
           )}
           <div className="w-full flex items-center justify-center gap-2 uppercase">
-            {active && (
+            {/* Sans numero, ni chiffre ni barre : elle restait seule devant le nom. */}
+            {active && aUnNumero && (
               <p className="font-bold italic font-marjorie text-xl">{number}</p>
             )}
             <p>
-              {active && "/"} {lastname}{" "}
+              {active && aUnNumero && "/"} {lastname}{" "}
               <span className="font-bold"> {firstname} </span>
             </p>
           </div>
@@ -207,7 +211,7 @@ export default function Player({
         )}
       >
         {active && surLaFeuille(poste) && (
-          <p className="font-bold font-marjorie italic text-3xl">{number}</p>
+          <p className="font-bold font-marjorie italic text-3xl">{aUnNumero ? number : "\u00a0"}</p>
         )}
 
         {active && !surLaFeuille(poste) && (
@@ -217,9 +221,12 @@ export default function Player({
         {stats &&
           stats.matchesPlayed > 0 &&
           surLaFeuille(poste) && (
+            // La graisse d'avant : l'etiquette doree passe en gras, ce bouton
+            // ne l'a jamais ete.
             <Badge
               asChild
-              className="hover:bg-spanish-accent-2-light/20 bg-spanish-accent-2-light/10  text-spanish-accent-2 hover:cursor-pointer transition-colors"
+              variant="spanishGold"
+              className="font-medium hover:bg-spanish-accent-2-light/20 hover:cursor-pointer transition-colors"
             >
               <button
                 ref={boutonStats}
@@ -234,7 +241,7 @@ export default function Player({
             </Badge>
           )}
       </div>
-      <BoxModule className="absolute bottom-3 w-11/12 md:p-2 p-1 -mb-1 md:mb-0 flex items-center justify-center rounded-lg z-10">
+      <Card className="absolute bottom-3 w-11/12 md:p-2 p-1 -mb-1 md:mb-0 flex items-center justify-center rounded-lg z-10">
         <p className="uppercase">
           {/* Les deux formes sont dans le HTML, le CSS choisit : decider
               d'apres la fenetre apres l'hydratation faisait bouger la carte. */}
@@ -242,7 +249,7 @@ export default function Player({
           <span className="max-sm:hidden">{lastname}</span>{" "}
           <span className="font-bold">{firstname}</span>
         </p>
-      </BoxModule>
+      </Card>
       <div className="-mb-4">
         <Image
           src={photo}
@@ -262,6 +269,6 @@ export default function Player({
           className={cn("h-80 w-auto object-cover", active ? "" : "grayscale")}
         />
       </div>
-    </BoxModule>
+    </Card>
   );
 }

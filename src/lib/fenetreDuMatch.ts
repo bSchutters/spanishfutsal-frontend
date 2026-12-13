@@ -7,30 +7,25 @@
  * declare hors sujet.
  */
 
+import { instantDansLeFuseau } from "./fuseau";
+
 // Un quart d'heure avant le coup d'envoi, et la meme duree de match que sur le
 // front pour la fermer.
 export const FENETRE_AVANT_MS = 15 * 60 * 1000;
 export const FENETRE_APRES_MS = 70 * 60 * 1000;
 
 /**
- * La LFFS donne la date et l'heure en heure belge, sans decalage ecrit. Le
- * navigateur du visiteur les lit donc juste, mais pas la fonction Vercel, qui
- * tourne en UTC : une rencontre de 20h30 y serait placee deux heures trop tot.
+ * L'instant du coup d'envoi, en millisecondes, ou NaN si la fiche est vide.
+ * La date et l'heure sont en heure belge (voir fuseau.ts).
  */
-function decalageBruxelles(utcMs: number): number {
-  const date = new Date(utcMs);
-  const local = new Date(
-    date.toLocaleString("en-US", { timeZone: "Europe/Brussels" }),
-  );
-  const utc = new Date(date.toLocaleString("en-US", { timeZone: "UTC" }));
-
-  return local.getTime() - utc.getTime();
-}
-
-/** L'instant du coup d'envoi, en millisecondes, ou NaN si la fiche est vide. */
 export function coupDEnvoi(date: string, time: string): number {
-  const naif = Date.parse(`${date}T${time.slice(0, 5)}:00Z`);
-  return Number.isNaN(naif) ? NaN : naif - decalageBruxelles(naif);
+  const jour = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  const heure = /^(\d{2}):(\d{2})/.exec(time);
+  if (!jour || !heure) return NaN;
+  // Une heure qui n'existe pas (« 25:00 ») reste illisible, comme avant.
+  if (Number.isNaN(Date.parse(`${jour[0]}T${heure[0]}:00Z`))) return NaN;
+
+  return instantDansLeFuseau(Number(jour[1]), Number(jour[2]), Number(jour[3]), Number(heure[1]), Number(heure[2]));
 }
 
 /** La rencontre est-elle dans sa fenetre a cet instant ? */

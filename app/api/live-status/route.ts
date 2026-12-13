@@ -3,6 +3,8 @@ import { AFFICHE_ESSAI, essaiDuDirect, matchDEssai } from '@/lib/essaiDuDirect'
 import { fluxDEssai } from '@/lib/fluxDEssai'
 import { getMatchs } from '@/lib/getMatchs'
 import { getPayloadClient } from '@/lib/payload'
+import { annonceDepuisParametres, ecrireLAnnonce } from '@/lib/annonceDeRetard'
+import { annoncePosee, attenteDuDirect, ETIQUETTES_GENRE, type AnnonceDeRetard } from '@/lib/attenteDuDirect'
 import { extraireSalle, getXbotgoLive } from '@/lib/getXbotgoLive'
 import { coupDEnvoi as kickoff, dansLaFenetre } from '@/lib/fenetreDuMatch'
 import { compterLesSpectateurs } from '@/lib/audience'
@@ -108,6 +110,8 @@ type Reglages = {
    * etait une corvee et une occasion d oubli.
    */
   salle: string | null
+  /** Le retard annonce depuis le Hub, page Direct, ou rien. */
+  annonce: AnnonceDeRetard | null
 }
 
 /**
@@ -126,10 +130,11 @@ async function lireReglages(): Promise<Reglages> {
     return {
       forcer: Boolean(parametres?.force_live_check),
       salle: parametres?.xbotgo_room ?? null,
+      annonce: annonceDepuisParametres(parametres),
     }
   } catch (error) {
     console.error('Parametres illisibles :', error)
-    return { forcer: false, salle: null }
+    return { forcer: false, salle: null, annonce: null }
   }
 }
 
@@ -186,6 +191,40 @@ export async function GET() {
     }
 
     if (!current) {
+      // Hors fenetre, un match annonce incertain ou annule se dit quand meme,
+      // des que l'annonce est posee (voir annoncePosee).
+      const vise = reglages.annonce ? matchs.find((match) => match.id === reglages.annonce?.matchId) : undefined
+      const prevenu =
+        vise && vise.date && vise.time
+          ? annoncePosee({
+              annonce: reglages.annonce,
+              matchId: vise.id,
+              coupDEnvoi: kickoff(vise.date, vise.time),
+              maintenant: now,
+            })
+          : null
+
+      if (vise && prevenu) {
+        return NextResponse.json(
+          {
+            live: false,
+            attente: {
+              ...prevenu,
+              etiquette: ETIQUETTES_GENRE[prevenu.genre],
+              match: {
+                id: vise.id,
+                homeTeam: vise.homeTeam,
+                awayTeam: vise.awayTeam,
+                competition: vise.competitionName,
+                time: vise.time,
+              },
+            },
+            nextCheckIn: RAPPEL_APPROCHE,
+          },
+          { headers: CACHE_REPOS }
+        )
+      }
+
       return NextResponse.json({ live: false, nextCheckIn: rappel(coupsDEnvoi, now, false) }, { headers: CACHE_REPOS })
     }
 
@@ -200,6 +239,34 @@ export async function GET() {
       awayTeam: current.awayTeam,
       competition: current.competitionName,
       time: current.time,
+    }
+
+    // Pas encore de diffusion, mais la rencontre est la : le bandeau fait
+    // patienter au lieu de se taire (voir attenteDuDirect.ts). Le club diffuse
+    // ses rencontres a domicile, et celles dont la fiche porte un Lien Live.
+    // Une attente se relit au rythme du direct, pour que le bandeau passe au
+    // rouge dans la demi-minute qui suit l allumage de la camera.
+    const rencontre = current
+    const sansDirect = (nextCheckIn: number, headers: Record<string, string>) => {
+      const attente = attenteDuDirect({
+        matchId: rencontre.id,
+        heureDuMatch: rencontre.time,
+        coupDEnvoi,
+        maintenant: now,
+        diffusee: rencontre.homeIsClub || Boolean(rencontre.liveLink),
+        annonce: reglages.annonce,
+      })
+
+      return attente
+        ? NextResponse.json(
+            {
+              live: false,
+              attente: { ...attente, etiquette: ETIQUETTES_GENRE[attente.genre], match: affiche },
+              nextCheckIn: RAPPEL_PENDANT,
+            },
+            { headers: CACHE_DIRECT }
+          )
+        : NextResponse.json({ live: false, nextCheckIn }, { headers })
     }
 
     // La diffusion du club se joue sur le site meme : leur API rend une adresse
@@ -235,7 +302,14 @@ export async function GET() {
           await cloturerLaDiffusion(current.id, `${current.homeTeam} - ${current.awayTeam}`)
         }
 
-        return NextResponse.json({ live: false, nextCheckIn: RAPPEL_PENDANT }, { headers: CACHE_DIRECT })
+        return sansDirect(RAPPEL_PENDANT, CACHE_DIRECT)
+      }
+
+      // La diffusion a commence : l annonce de retard a fait son temps. La
+      // retirer ici evite qu elle revienne si la camera hoquete, ou une fois
+      // le match fini. Un echec ne doit pas priver les visiteurs du direct.
+      if (reglages.annonce?.matchId === current.id) {
+        await ecrireLAnnonce(null).catch((error) => console.error('Annonce de retard non retiree :', error))
       }
 
       return NextResponse.json(
@@ -300,13 +374,13 @@ export async function GET() {
     }
 
     if (!chercheEncore) {
-      return NextResponse.json({ live: false, nextCheckIn: RAPPEL_APPROCHE }, { headers: CACHE_REPOS })
+      return sansDirect(RAPPEL_APPROCHE, CACHE_REPOS)
     }
 
     const broadcast = await getYoutubeLive()
 
     if (!broadcast) {
-      return NextResponse.json({ live: false, nextCheckIn: rappel(coupsDEnvoi, now, true) }, { headers: CACHE_DIRECT })
+      return sansDirect(rappel(coupsDEnvoi, now, true), CACHE_DIRECT)
     }
 
     await memoriserLeReplay(current.id, broadcast.url)

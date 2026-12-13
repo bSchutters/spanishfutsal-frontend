@@ -2,6 +2,7 @@
 
 import { ListFilter, X } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -35,15 +36,11 @@ export default function BarreFiltres({
           <Button variant="hubSecondary" size="sm">
             <ListFilter aria-hidden="true" />
             Filtres
-            {actifs > 0 ? (
-              <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
-                {actifs}
-              </span>
-            ) : null}
+            {actifs > 0 ? <Badge variant="compte">{actifs}</Badge> : null}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 p-0">
-          <div className="max-h-[70vh] overflow-y-auto p-4">
+        <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-0">
+          <div className="max-h-[70dvh] overflow-y-auto p-4">
             <fieldset className="mb-4">
               <legend className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Types</legend>
               <div className="flex flex-col gap-2">

@@ -4,7 +4,6 @@ import LiveDialog from "@/components/live/live-dialog";
 import LiveSpacer from "@/components/live/live-spacer";
 import Nav from "@/components/layout/nav";
 import SchemaMarkup from "@/components/schema-markup";
-import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import type { Metadata, Viewport } from "next";
@@ -15,14 +14,15 @@ import { CLE_ACCORD } from "@/lib/identiteDurable";
 import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
 /**
- * Execute avant le premier rendu, comme le script du theme : si le bandeau de
- * mesure d'audience a deja ete ferme sur cet appareil, <html> recoit la classe
+ * Execute avant le premier rendu, comme le script du theme : si la personne a
+ * deja repondu au bandeau de mesure d'audience sur cet appareil, par oui ou par
+ * non, <html> recoit la classe
  * `mesure-lue` et le bandeau, present dans le HTML, reste invisible jusqu'a ce
  * que React le retire. Sans cela il clignoterait chez tout le monde a chaque
  * page. Le stockage peut etre refuse (navigation privee stricte) : on ne fait
  * alors rien, et le bandeau s'affiche, ce qui est le comportement honnete.
  */
-const SCRIPT_BANDEAU = `try{if(localStorage.getItem(${JSON.stringify(CLE_ACCORD)})==="oui")document.documentElement.classList.add("mesure-lue")}catch(e){}`;
+const SCRIPT_BANDEAU = `try{var r=localStorage.getItem(${JSON.stringify(CLE_ACCORD)});if(r==="oui"||r==="non")document.documentElement.classList.add("mesure-lue")}catch(e){}`;
 
 /**
  * Statistiques de visites, servies par Umami depuis stats.sbryan.be. Ni cookie,
@@ -81,6 +81,10 @@ const marjorie = localFont({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Le site va d'un bord a l'autre en paysage ; voir .bords-surs.
+  viewportFit: "cover",
+  // La barre du navigateur d'Android prend le marine de l'en-tete.
+  themeColor: "#122642",
 };
 
 export const metadata: Metadata = {
@@ -152,30 +156,33 @@ export default function AppLayout({
           "h-full bg-spanish-bg text-white font-nugros",
         )}
       >
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
+        {/* Premier element atteint au clavier : il saute la barre et ses sept
+            liens. Invisible tant qu'il n'a pas le focus. */}
+        <a
+          href="#contenu"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-spanish-accent-2 focus:px-4 focus:py-2 focus:font-bold focus:text-spanish-bg-dark"
         >
-          <Nav />
-          <LiveSpacer />
-          {/*
-            `flow-root` : chaque page pose sa marge haute (`my-30`) sur son
-            premier bloc pour passer sous la barre fixe. Sans contexte de
-            formatage sur `main`, cette marge fusionne a travers `main` et
-            `body`, et c'est `body` qui descend de 120 px. Chrome dessine une
-            premiere fois avant d'avoir lu `main` (body en haut), puis le
-            deplace : 0,146 de CLS sur chaque page, mesure en production, sans
-            qu'aucun element visible ne bouge. Avec `flow-root`, la marge reste
-            dans `main` et `body` ne bouge plus. Rien ne change a l'ecran.
-          */}
-          <main className="flow-root">{children}</main>
-          <Toaster />
-          <Footer />
-          <LiveDialog />
-          <BandeauMesure />
-        </ThemeProvider>
+          Aller au contenu
+        </a>
+        <Nav />
+        <LiveSpacer />
+        {/*
+          `flow-root` : chaque page pose sa marge haute (`my-30`) sur son
+          premier bloc pour passer sous la barre fixe. Sans contexte de
+          formatage sur `main`, cette marge fusionne a travers `main` et
+          `body`, et c'est `body` qui descend de 120 px. Chrome dessine une
+          premiere fois avant d'avoir lu `main` (body en haut), puis le
+          deplace : 0,146 de CLS sur chaque page, mesure en production, sans
+          qu'aucun element visible ne bouge. Avec `flow-root`, la marge reste
+          dans `main` et `body` ne bouge plus. Rien ne change a l'ecran.
+        */}
+        <main id="contenu" tabIndex={-1} className="bords-surs flow-root outline-none">
+          {children}
+        </main>
+        <Toaster />
+        <Footer />
+        <LiveDialog />
+        <BandeauMesure />
         <Script
           src={UMAMI_SCRIPT}
           data-website-id={UMAMI_SITE}

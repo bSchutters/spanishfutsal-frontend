@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { editionModule, lectureModule } from '@/hub/droits'
+import { champAdmin, editionModule, estAdmin, lectureModule } from '@/hub/droits'
 import { adminHub } from './partage'
 
 export const STATUTS_IDEE = [
@@ -34,7 +34,8 @@ export const Ideas: CollectionConfig = {
   hooks: {
     beforeChange: [
       ({ data, req, operation }) => {
-        if (operation === 'create' && req.user && !data.author) {
+        // L'auteur vient de la session : un membre ne signe pas pour un autre.
+        if (operation === 'create' && req.user && (!data.author || !estAdmin(req.user))) {
           data.author = req.user.id
         }
         return data
@@ -86,6 +87,7 @@ export const Ideas: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       label: 'Auteur',
+      access: { update: champAdmin },
       admin: { position: 'sidebar', readOnly: true },
     },
     {

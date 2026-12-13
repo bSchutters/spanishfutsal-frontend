@@ -1,5 +1,6 @@
 "use client";
 
+import { PastilleStatut } from "@/components/hub/mise-en-page";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COULEURS_STATUT, LIBELLES_STATUT, STATUTS, type Statut } from "@/hub/calendrier/schema";
 import { cn } from "@/lib/utils";
@@ -19,13 +20,16 @@ export default function SelecteurStatut({
   return (
     <Select value={valeur} onValueChange={(v) => onChange(v as Statut)} disabled={disabled}>
       <SelectTrigger size="sm" aria-label="Statut" className={cn("bg-secondary", className)}>
-        <SelectValue />
+        {/* Le libelle est donne ici : sans lui le bouton s'affichait vide puis
+            s'elargissait, et poussait ses voisins au moment ou l'on vise. */}
+        <SelectValue>
+          <PastilleStatut couleur={COULEURS_STATUT[valeur]} libelle={LIBELLES_STATUT[valeur]} />
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {STATUTS.map((s) => (
           <SelectItem key={s} value={s}>
-            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COULEURS_STATUT[s] }} aria-hidden="true" />
-            {LIBELLES_STATUT[s]}
+            <PastilleStatut couleur={COULEURS_STATUT[s]} libelle={LIBELLES_STATUT[s]} />
           </SelectItem>
         ))}
       </SelectContent>

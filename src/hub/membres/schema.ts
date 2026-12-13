@@ -2,6 +2,7 @@ import * as z from "zod/mini";
 
 import { idDe } from "@/hub/droits";
 import { MODULE_KEYS, NIVEAUX, type ModuleKey, type Niveau } from "@/hub/modules";
+import { type DocBrut } from "@/hub/source";
 
 z.config({ jitless: true });
 
@@ -102,8 +103,6 @@ export function resumeModules(niveaux: NiveauxParModule, nomDuModule: (cle: Modu
 export type FluxChoix = { id: number; nom: string; couleur: string | null };
 
 /** Un document de la collection Users, la part qui sert ici. */
-export type Doc = Record<string, unknown> & { id: number | string };
-
 export type Membre = {
   id: number;
   prenom: string;
@@ -122,7 +121,7 @@ export type Membre = {
 const ids = (relations: unknown): number[] =>
   Array.isArray(relations) ? relations.map((r) => Number(idDe(r as never))).filter((n) => !Number.isNaN(n)) : [];
 
-export function membreDe(doc: Doc): Membre {
+export function membreDe(doc: DocBrut): Membre {
   const hub = (doc.hub ?? {}) as {
     access?: unknown;
     modules?: ReadonlyArray<{ module?: string | null; level?: string | null } | null> | null;

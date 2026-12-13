@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { canWrite, canDelete, isAuthenticated, isHidden, withFieldPermissions } from '../access'
+import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidateCache'
 
 export const Venues: CollectionConfig = {
   slug: 'venues',
@@ -8,6 +9,12 @@ export const Venues: CollectionConfig = {
     useAsTitle: 'short_name',
     defaultColumns: ['short_name', 'city', 'street', 'zip'],
     hidden: isHidden('venues'),
+  },
+  // Les adresses s'affichent sur /matchs : une salle corrigee ici doit y
+  // arriver sans attendre.
+  hooks: {
+    afterChange: [revalidateAfterChange(['venues'])],
+    afterDelete: [revalidateAfterDelete(['venues'])],
   },
   access: {
     read: isAuthenticated,

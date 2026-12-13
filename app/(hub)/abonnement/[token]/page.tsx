@@ -8,6 +8,7 @@ import BoutonCopier from "@/components/hub/bouton-copier";
 import { Pastille } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { enWebcal, lienGoogleAgenda, urlFlux } from "@/hub/flux/base-url";
+import { NOM_DU_CLUB } from "@/hub/club";
 import { chargerFluxParJeton } from "@/hub/flux/donnees";
 
 export const metadata: Metadata = { title: "S'abonner au calendrier" };
@@ -48,7 +49,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ tok
           <div className="mb-6 flex items-center gap-3">
             <Image src="/assets/images/svg/logo-asturiana.svg" alt="" width={44} height={44} className="size-11" priority />
             <div className="leading-tight">
-              <p className="text-base font-semibold">UD Asturiana</p>
+              <p className="text-base font-semibold">{NOM_DU_CLUB}</p>
               <p className="text-xs text-muted-foreground">Calendrier du club</p>
             </div>
           </div>
@@ -97,7 +98,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ tok
           </div>
         </div>
       </div>
-      <p className="pb-6 text-center text-xs text-muted-foreground">UD Asturiana</p>
+      <p className="pb-6 text-center text-xs text-muted-foreground">{NOM_DU_CLUB}</p>
     </main>
   );
 }

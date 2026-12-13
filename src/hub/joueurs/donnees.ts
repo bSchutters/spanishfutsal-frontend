@@ -1,5 +1,6 @@
 import type { Payload } from "payload";
 
+import { NOM_DU_CLUB } from "@/hub/club";
 import { composerDateHeure } from "@/hub/dates";
 import { camp, jourDuMatch, scoreDe, type MatchLffs } from "@/hub/matchs/construction";
 import { getPayloadClient } from "@/lib/payload";
@@ -7,13 +8,17 @@ import { getTeamsIndex } from "@/lib/getTeamsIndex";
 import { ficheDe, type JoueurFiche } from "./fiche";
 import {
   butsDuClub,
+  butsManquants,
   depuisTableauxMatch,
+  empreinteDeLaFeuille,
   etatSaisie,
+  sansAuteurDepuisMatch,
   trierJoueurs,
   type EtatSaisie,
   type LigneStats,
   type Poste,
 } from "./schema";
+import { type DocBrut, lesDocs, premierDoc } from "@/hub/source";
 
 export { ficheDe, type JoueurFiche };
 
@@ -45,6 +50,12 @@ export type MatchStats = {
   /** Les buts du club, dans le sens du score. */
   butsClub: number | null;
   nbLignes: number;
+  /** Les buts du score sans auteur sur la feuille ; zero tant qu'elle est vide. */
+  butsManquants: number;
+  /** Les buts contre son camp de l'adversaire, comptes sans auteur. */
+  csc: number;
+  /** Match gagne par forfait : ses buts ne sont a personne. */
+  forfait: boolean;
   etat: EtatSaisie;
 };
 
@@ -56,22 +67,45 @@ export type FeuilleStats = {
   joueurs: JoueurFeuille[];
   lignes: LigneStats[];
   modifieLe: string;
+  /** A renvoyer avec la saisie : dit sur quelle version la personne a travaille. */
+  empreinte: string;
 };
-
-type Doc = Record<string, unknown> & { id: number | string };
 
 /** Toute la collection Joueurs, actifs ou non, staff compris, tries par numero puis par nom. */
 export async function listerEffectif(payload?: Payload): Promise<JoueurFiche[]> {
   const client = payload ?? (await getPayloadClient());
   const { docs } = await client.find({ collection: "players", limit: 500, depth: 1 });
-  return trierJoueurs((docs as Doc[]).map(ficheDe));
+  return trierJoueurs(lesDocs(docs).map(ficheDe));
+}
+
+/**
+ * Les dates de naissance de l'effectif actif, pour les anniversaires de
+ * l'accueil : quatre champs, sans la photo. listerEffectif() lisait la fiche
+ * entiere de chacun et joignait sa photo, pour n'en garder que le jour.
+ */
+export async function listerNaissances(
+  payload?: Payload,
+): Promise<{ id: number; prenom: string; nom: string; dateNaissance: string | null; actif: boolean }[]> {
+  const client = payload ?? (await getPayloadClient());
+  const { docs } = await client.find({
+    collection: "players",
+    where: { and: [{ actif: { equals: true } }, { date_naissance: { exists: true } }] },
+    select: { prenom: true, nom: true, date_naissance: true, actif: true },
+    limit: 500,
+    pagination: false,
+    depth: 0,
+  });
+  return lesDocs(docs).map((doc) => {
+    const fiche = ficheDe(doc);
+    return { id: fiche.id, prenom: fiche.prenom, nom: fiche.nom, dateNaissance: fiche.dateNaissance, actif: fiche.actif };
+  });
 }
 
 /** Une fiche, relue avec sa photo. Null si elle n'existe pas. */
 export async function chargerFiche(id: number, payload?: Payload): Promise<JoueurFiche | null> {
   const client = payload ?? (await getPayloadClient());
   const { docs } = await client.find({ collection: "players", where: { id: { equals: id } }, limit: 1, depth: 1 });
-  const doc = docs[0] as Doc | undefined;
+  const doc = premierDoc(docs);
   return doc ? ficheDe(doc) : null;
 }
 
@@ -83,7 +117,7 @@ export async function chargerFiche(id: number, payload?: Payload): Promise<Joueu
 export async function listerJoueurs(payload?: Payload): Promise<JoueurFeuille[]> {
   const client = payload ?? (await getPayloadClient());
   const { docs } = await client.find({ collection: "players", where: { actif: { equals: true } }, limit: 500, depth: 0 });
-  return trierJoueurs((docs as Doc[]).map(ficheDe).filter((j) => j.surFeuille));
+  return trierJoueurs(lesDocs(docs).map(ficheDe).filter((j) => j.surFeuille));
 }
 
 /** Les postes par identifiant, pour ranger chaque ligne dans le bon tableau. */
@@ -106,7 +140,7 @@ async function chargerContexteMatchs(payload: Payload): Promise<ContexteMatchs> 
   ]);
   const nomClubEquipe = typeof club.docs[0]?.name === "string" ? club.docs[0].name.trim() : "";
   const construction = {
-    nomClub: nomClubEquipe || String(reglages.club_display_name ?? "UD Asturiana"),
+    nomClub: nomClubEquipe || String(reglages.club_display_name ?? NOM_DU_CLUB),
     motifClub: String(reglages.club_match_pattern ?? ""),
     equipes,
   };
@@ -116,14 +150,18 @@ async function chargerContexteMatchs(payload: Payload): Promise<ContexteMatchs> 
   };
 }
 
-function matchDe(doc: Doc, contexte: ContexteMatchs): MatchStats {
+function matchDe(doc: DocBrut, contexte: ContexteMatchs): MatchStats {
   const match = doc as unknown as MatchLffs;
   const { domicile, adversaire } = contexte.camp(match);
   const jour = jourDuMatch(match);
   const heure = match.time ? /^(\d{2}):(\d{2})/.exec(match.time)?.[0] : undefined;
   const debut = jour ? composerDateHeure(jour, heure ?? "00:00") : null;
   const score = scoreDe(match);
-  const nbLignes = depuisTableauxMatch(doc).length;
+  const lignes = depuisTableauxMatch(doc);
+  const nbLignes = lignes.length;
+  const butsClub = butsDuClub(score, domicile);
+  const sansAuteur = sansAuteurDepuisMatch(doc);
+  const manque = nbLignes > 0 ? butsManquants(lignes, butsClub, sansAuteur) : 0;
   return {
     id: Number(doc.id),
     lffsId: typeof match.lffs_id === "number" ? match.lffs_id : null,
@@ -133,9 +171,12 @@ function matchDe(doc: Doc, contexte: ContexteMatchs): MatchStats {
     domicile,
     competition: match.serie_reference?.trim() || null,
     score,
-    butsClub: butsDuClub(score, domicile),
+    butsClub,
     nbLignes,
-    etat: etatSaisie({ score, nbLignes }),
+    butsManquants: manque,
+    csc: sansAuteur.csc,
+    forfait: sansAuteur.forfait,
+    etat: etatSaisie({ score, nbLignes, butsManquants: manque, forfait: sansAuteur.forfait }),
   };
 }
 
@@ -156,7 +197,7 @@ export async function listerMatchsSaison(): Promise<{ matchs: MatchDate[]; saiso
     limit: 200,
     depth: 0,
   });
-  const matchs = (docs as Doc[])
+  const matchs = lesDocs(docs)
     .map((doc) => matchDe(doc, contexte))
     .filter((m): m is MatchDate => m.debut !== null)
     .sort((a, b) => b.debut.localeCompare(a.debut));
@@ -175,7 +216,7 @@ export async function chargerFeuilleStats(matchId: number): Promise<FeuilleStats
     listerJoueurs(payload),
     payload.find({ collection: "matches", where: { id: { equals: matchId } }, limit: 1, depth: 0 }),
   ]);
-  const doc = resultat.docs[0] as Doc | undefined;
+  const doc = premierDoc(resultat.docs);
   if (!doc || doc.essai === true) return null;
   const saison = doc.season;
   const saisonId = typeof saison === "object" && saison !== null ? Number((saison as { id?: unknown }).id) : Number(saison);
@@ -189,7 +230,7 @@ export async function chargerFeuilleStats(matchId: number): Promise<FeuilleStats
   let tous = joueurs;
   if (manquants.length > 0) {
     const { docs } = await payload.find({ collection: "players", where: { id: { in: manquants } }, limit: 100, depth: 0 });
-    tous = [...joueurs, ...(docs as Doc[]).map(ficheDe)];
+    tous = [...joueurs, ...lesDocs(docs).map(ficheDe)];
   }
 
   return {
@@ -197,5 +238,6 @@ export async function chargerFeuilleStats(matchId: number): Promise<FeuilleStats
     joueurs: tous,
     lignes,
     modifieLe: String(doc.updatedAt ?? ""),
+    empreinte: empreinteDeLaFeuille(lignes, sansAuteurDepuisMatch(doc)),
   };
 }

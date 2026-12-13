@@ -41,10 +41,36 @@ export type Sponsor = {
  * et son prechargement remplissait la console d'une erreur 404.
  */
 function externalUrl(value: string): string {
-  // Deja un schema explicite : https:, http:, mailto:, tel:...
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  // Deja un schema explicite. Seuls ceux d'un lien ordinaire passent : un
+  // `javascript:` saisi dans l'admin s'executerait chez le visiteur.
+  if (/^(https?|mailto|tel):/i.test(value)) return value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^[^/:]+:\d/.test(value)) return "#";
   if (value.startsWith("//")) return `https:${value}`;
   return `https://${value}`;
+}
+
+/** Ou mene un identifiant seul, par reseau. */
+const PROFILS: Partial<Record<SponsorPlatform, string>> = {
+  facebook: "https://www.facebook.com/",
+  instagram: "https://www.instagram.com/",
+  linkedin: "https://www.linkedin.com/company/",
+  tiktok: "https://www.tiktok.com/@",
+  youtube: "https://www.youtube.com/@",
+  x: "https://x.com/",
+};
+
+/**
+ * Un reseau rempli avec un identifiant (« @sofexia », « sofexia ») plutot
+ * qu'une adresse : il devenait https://@sofexia, un lien mort. Tout ce qui
+ * ressemble deja a une adresse (un point, une barre, un schema) est laisse
+ * tel quel.
+ */
+function depuisIdentifiant(platform: SponsorPlatform, value: string): string {
+  const profil = PROFILS[platform];
+  if (!profil) return value;
+  if (!/^@?[\w.-]+$/.test(value)) return value;
+  if (!value.startsWith("@") && value.includes(".")) return value;
+  return profil + value.replace(/^@/, "");
 }
 
 function text(value: unknown): string | null {
@@ -60,7 +86,9 @@ export function sponsorLinks(group: unknown): SponsorLink[] {
     if (!value) return [];
 
     const url =
-      platform === "email" ? `mailto:${value}` : externalUrl(value);
+      platform === "email"
+        ? `mailto:${value}`
+        : externalUrl(depuisIdentifiant(platform, value));
     return [{ platform, url }];
   });
 }

@@ -2,12 +2,15 @@
 
 import { ExternalLink, MessageSquare, Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 
 import FormulaireEvenement, { type EtatFormulaire } from "@/components/hub/calendrier/formulaire-evenement";
-import { Etiquette } from "@/components/hub/mise-en-page";
+import { useCleFiche } from "@/components/hub/fenetre";
+import { Etiquette, PastilleStatut } from "@/components/hub/mise-en-page";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { changerStatutIdee, planifierIdee, voterIdee } from "@/hub/actions/idees";
 import type { References } from "@/hub/calendrier/donnees";
@@ -44,6 +47,14 @@ type Props = {
  * noter vite. Les donnees viennent de la page serveur : chaque action la
  * fait relire.
  */
+const ECRAN_ETROIT = "(width < 48rem)";
+const estEtroit = () => window.matchMedia(ECRAN_ETROIT).matches;
+function abonnerLargeur(rappel: () => void) {
+  const requete = window.matchMedia(ECRAN_ETROIT);
+  requete.addEventListener("change", rappel);
+  return () => requete.removeEventListener("change", rappel);
+}
+
 export default function TableauIdees({
   idees,
   references,
@@ -52,14 +63,19 @@ export default function TableauIdees({
   peutEditer,
   utilisateurId,
   estAdmin,
-  mobile,
+  mobile: mobileDevine,
 }: Props) {
+  // La mise en page suit la largeur de l'ecran. Le serveur, qui ne la connait
+  // pas, la devine au type d'appareil : une tablette large ou une fenetre
+  // d'ordinateur etroite recevaient la mauvaise.
+  const mobile = useSyncExternalStore(abonnerLargeur, estEtroit, () => mobileDevine);
   const router = useRouter();
   const parametres = useSearchParams();
   const [detailId, setDetailId] = useState<number | null>(() => {
     const demande = Number(parametres.get("idee"));
     return Number.isInteger(demande) && demande > 0 ? demande : null;
   });
+  const cleDetail = useCleFiche(detailId);
   const [formulaire, setFormulaire] = useState<EtatFormulaireIdee | null>(null);
   const [planification, setPlanification] = useState<{ ideeId: number; etat: EtatFormulaire } | null>(null);
   const [enCours, lancer] = useTransition();
@@ -124,7 +140,7 @@ export default function TableauIdees({
     <li key={idee.id}>
       <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 text-left shadow-sm">
         <button type="button" className="text-left" onClick={() => setDetailId(idee.id)}>
-          <h3 className="text-sm font-medium leading-snug hover:underline">{idee.titre}</h3>
+          <h3 className="line-clamp-3 text-sm font-medium leading-snug break-words hover:underline">{idee.titre}</h3>
           {idee.description ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{idee.description}</p> : null}
         </button>
         {idee.formats.length > 0 || idee.reseaux.length > 0 || idee.postPlanifie ? (
@@ -159,8 +175,8 @@ export default function TableauIdees({
               </Button>
             ) : null}
           </span>
-          <span className="flex items-center gap-2 truncate">
-            <span className="flex items-center gap-1">
+          <span className="flex min-w-0 max-w-full items-center gap-2">
+            <span className="flex shrink-0 items-center gap-1">
               <MessageSquare className="size-3.5" aria-hidden="true" />
               {idee.nbCommentaires}
             </span>
@@ -174,16 +190,19 @@ export default function TableauIdees({
   );
 
   const colonne = (liste: IdeeCarte[]) => (
-    <ul className="flex flex-col gap-2 p-1">
+    // Sur telephone, de la place sous la derniere carte : le bouton flottant
+    // « Nouvelle idee » recouvrait son pied.
+    <ul className={cn("flex flex-col gap-2 p-1", mobile && peutEditer && "pb-20")}>
       {liste.length === 0 ? <li className="px-2 py-6 text-center text-xs text-muted-foreground">Rien ici.</li> : liste.map(carte)}
     </ul>
   );
 
   const enTete = (statut: StatutIdee, nombre: number) => (
     <span className="flex items-center gap-2">
-      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COULEURS_STATUT_IDEE[statut] }} aria-hidden="true" />
-      {LIBELLES_STATUT_IDEE[statut]}
-      <span className="rounded-full bg-secondary px-1.5 text-[11px] font-semibold text-secondary-foreground">{nombre}</span>
+      <PastilleStatut couleur={COULEURS_STATUT_IDEE[statut]} libelle={LIBELLES_STATUT_IDEE[statut]} />
+      <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[11px] font-semibold leading-4">
+        {nombre}
+      </Badge>
     </span>
   );
 
@@ -202,7 +221,7 @@ export default function TableauIdees({
         <Tabs defaultValue="new">
           <TabsList className="w-full">
             {colonnes.map(({ statut, idees: liste }) => (
-              <TabsTrigger key={statut} value={statut} className="flex-1">
+              <TabsTrigger key={statut} value={statut} className="min-w-0 flex-1 px-1 max-[22rem]:text-xs">
                 {enTete(statut, liste.length)}
               </TabsTrigger>
             ))}
@@ -238,7 +257,7 @@ export default function TableauIdees({
       ) : null}
 
       <DetailIdee
-        key={detailId ?? "aucune"}
+        key={cleDetail}
         id={detailId}
         membres={membres}
         peutEditer={peutEditer}

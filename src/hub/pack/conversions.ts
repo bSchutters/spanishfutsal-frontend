@@ -21,13 +21,12 @@ import {
   type StatutCommande,
   type VersionLogo,
 } from "./schema";
+import { type DocBrut, sousDocs, unDoc } from "@/hub/source";
 
 /**
  * Les documents Payload du Pack traduits dans les formes du module. Pures,
  * sans Payload : un composant client ou un test peut les importer.
  */
-
-type Doc = Record<string, unknown> & { id: number | string };
 
 const texte = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const nombre = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v !== "" ? Number(v) : 0);
@@ -80,9 +79,9 @@ export function tagsDe(v: unknown): string[] {
 }
 
 /** Un article du catalogue ; `remiseGenerale` sert a calculer le prix du joueur. */
-export function articleDe(doc: Doc, remiseGenerale = 0): Article {
+export function articleDe(doc: DocBrut, remiseGenerale = 0): Article {
   const tailles = Array.isArray(doc.sizes) ? doc.sizes.filter((t): t is string => typeof t === "string" && t.trim() !== "") : [];
-  const variantes = Array.isArray(doc.variants) ? (doc.variants as Doc[]) : [];
+  const variantes = sousDocs(doc.variants);
   const prixCatalogue = nombre(doc.price);
   const mode = MODES_REMISE.includes(doc.discount_mode as ModeRemise) ? (doc.discount_mode as ModeRemise) : "general";
   const remise = { mode, taux: typeof doc.custom_discount === "number" ? doc.custom_discount : null };
@@ -124,7 +123,7 @@ function idRelation(v: unknown): number | null {
   return null;
 }
 
-function ligneDe(l: Doc): LigneCommande {
+function ligneDe(l: DocBrut): LigneCommande {
   return {
     id: l.id === undefined || l.id === null ? null : String(l.id),
     articleId: idRelation(l.article),
@@ -141,8 +140,8 @@ function ligneDe(l: Doc): LigneCommande {
   };
 }
 
-export function commandeDe(doc: Doc): Commande {
-  const joueur = doc.player && typeof doc.player === "object" ? (doc.player as Doc) : null;
+export function commandeDe(doc: DocBrut): Commande {
+  const joueur = doc.player && typeof doc.player === "object" ? unDoc(doc.player) : null;
   const nomJoueur = joueur ? [texte(joueur.prenom), texte(joueur.nom)].filter(Boolean).join(" ") : "";
   const statut = STATUTS_COMMANDE.includes(doc.status as StatutCommande) ? (doc.status as StatutCommande) : "received";
   return {
@@ -153,7 +152,7 @@ export function commandeDe(doc: Doc): Commande {
     telephone: texte(doc.phone),
     email: texte(doc.email),
     remarque: texte(doc.note),
-    lignes: (Array.isArray(doc.lines) ? (doc.lines as Doc[]) : []).map(ligneDe),
+    lignes: sousDocs(doc.lines).map(ligneDe),
     total: nombre(doc.total),
     statut,
     creeLe: String(doc.createdAt ?? ""),
@@ -175,7 +174,7 @@ const entiers = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is number =>
 const textes = (v: unknown) => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : []);
 
 /** Une commande Joma gardee, relue telle qu'elle a ete rangee a « Marquer commandees ». */
-export function commandeJomaDe(doc: Doc): CommandeJoma {
+export function commandeJomaDe(doc: DocBrut): CommandeJoma {
   const recap = doc.recap && typeof doc.recap === "object" ? (doc.recap as Record<string, unknown>) : {};
   const totaux = (Array.isArray(recap.totaux) ? recap.totaux : []).map(totalDe).filter((t): t is TotalJoma => t !== null);
   return {
@@ -208,9 +207,9 @@ export function wherePaiement(filtre: FiltrePaiement | null): Where | null {
  * `commandeJoma` supprimee : celles qu'elle avait emportees redeviennent a
  * commander. `liberees` dit si une ligne a change.
  */
-export function libererLignes(lignes: unknown, commandeJoma: number): { lignes: Doc[]; liberees: boolean } {
+export function libererLignes(lignes: unknown, commandeJoma: number): { lignes: DocBrut[]; liberees: boolean } {
   let liberees = false;
-  const suite = (Array.isArray(lignes) ? (lignes as Doc[]) : []).map((l) => {
+  const suite = sousDocs(lignes).map((l) => {
     if (l.joma_order_id === null || l.joma_order_id === undefined || Number(l.joma_order_id) !== commandeJoma) return l;
     liberees = true;
     return { ...l, joma_order_id: null };

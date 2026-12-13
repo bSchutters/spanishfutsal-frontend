@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { envoyerRappelsDuClub } from "@/hub/rappels/club";
 import { envoyerRappels } from "@/hub/rappels/envoi";
+import { noterPassage } from "@/hub/taches";
 import { getPayloadClient } from "@/lib/payload";
 
 export const dynamic = "force-dynamic";
@@ -26,11 +28,15 @@ async function autorise(request: NextRequest): Promise<boolean> {
 
 async function lancer(request: NextRequest) {
   if (!(await autorise(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const payload = await getPayloadClient();
   try {
-    const payload = await getPayloadClient();
     const bilan = await envoyerRappels(payload);
-    return NextResponse.json({ success: true, ...bilan });
+    // La feuille de stats a saisir et le direct qui n'a pas demarre.
+    const club = await envoyerRappelsDuClub(payload);
+    await noterPassage(payload, "rappels", true);
+    return NextResponse.json({ success: true, ...bilan, club });
   } catch (erreur) {
+    await noterPassage(payload, "rappels", false);
     console.error("Hub : job des rappels echoue", erreur);
     return NextResponse.json({ error: erreur instanceof Error ? erreur.message : "Unknown error" }, { status: 500 });
   }

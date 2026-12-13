@@ -6,6 +6,7 @@ import type { UtilisateurSession } from "@/hub/session";
 import { lexicalVersTexte } from "@/hub/texte";
 import { getPayloadClient } from "@/lib/payload";
 import { chargerDurees, finOuParDefaut } from "./duree";
+import { type DocBrut, premierDoc, unDoc } from "@/hub/source";
 
 /**
  * La lecture des donnees du calendrier, toujours avec les droits de la
@@ -24,7 +25,7 @@ export type References = {
   flux: Array<Reference & { slug: string; couleur: string | null }>;
   reseaux: Reference[];
   formats: Reference[];
-  responsables: Array<Reference & { email: string; prenom: string }>;
+  responsables: Array<Reference & { prenom: string }>;
   reglages: {
     dureeMatchMinutes: number;
     dureeEntrainementMinutes: number;
@@ -173,8 +174,8 @@ export async function chargerReferences(user: Utilisateur): Promise<References> 
     responsables: responsables.docs.map((u) => ({
       id: Number(u.id),
       nom: nomDe(u as { first_name?: string | null; last_name?: string | null; email?: string | null }),
+      // L'adresse sert de repli pour le nom, cote serveur : elle ne part pas vers les ecrans.
       prenom: String(u.first_name ?? "").trim() || String(u.email ?? "").split("@")[0],
-      email: String(u.email ?? ""),
     })),
     reglages: {
       dureeMatchMinutes: Number(reglages?.match_duration_minutes ?? 75),
@@ -184,21 +185,19 @@ export async function chargerReferences(user: Utilisateur): Promise<References> 
   };
 }
 
-type DocEvenement = Record<string, unknown> & { id: number | string };
-
-const categorieDe = (doc: DocEvenement): Categorie => {
+const categorieDe = (doc: DocBrut): Categorie => {
   const type = doc.type as { category?: string } | number | null;
   const c = typeof type === "object" && type ? type.category : undefined;
   return (c as Categorie) ?? "other";
 };
 
-const couleurTypeDe = (doc: DocEvenement): string | null => {
+const couleurTypeDe = (doc: DocBrut): string | null => {
   const type = doc.type as { color?: string | null } | number | null;
   return typeof type === "object" && type ? (type.color ?? null) : null;
 };
 
 /** La couleur du flux principal, sinon celle du premier flux. */
-const couleurFluxDe = (doc: DocEvenement): string | null => {
+const couleurFluxDe = (doc: DocBrut): string | null => {
   const principal = doc.primary_feed as { color?: string | null } | number | null | undefined;
   if (typeof principal === "object" && principal?.color) return principal.color;
   const flux = doc.feeds as Array<{ color?: string | null } | number> | undefined;
@@ -206,7 +205,50 @@ const couleurFluxDe = (doc: DocEvenement): string | null => {
   return typeof premier === "object" && premier ? (premier.color ?? null) : null;
 };
 
-const recurrenceDe = (doc: DocEvenement): Recurrence | null => (doc.recurrence as Recurrence | null) ?? null;
+/**
+ * Ce que les listes lisent d'un evenement, et rien d'autre.
+ *
+ * Sans cette selection, chaque ligne arrivait entiere : textes enrichis,
+ * visuels, modele, match lie, et a profondeur 1 chacune de ces relations
+ * etait relue et verifiee a son tour. Pour soixante posts, cela faisait
+ * l'essentiel du temps de la page. Les membres lies (responsables, auteur)
+ * ne sont lus que pour leur identifiant.
+ */
+const CHAMPS_LISTE = {
+  title: true,
+  starts_at: true,
+  ends_at: true,
+  all_day: true,
+  cancelled: true,
+  type: true,
+  primary_feed: true,
+  feeds: true,
+  responsibles: true,
+  created_by: true,
+  status: true,
+  source: true,
+  recurrence: true,
+  location_name: true,
+} as const;
+
+const CHAMPS_POST = {
+  title: true,
+  starts_at: true,
+  status: true,
+  type: true,
+  primary_feed: true,
+  feeds: true,
+  networks: true,
+  format: true,
+  caption: true,
+  visuals_link: true,
+  responsibles: true,
+} as const;
+
+/** Des membres lies, seul l'identifiant sert aux listes. */
+const MEMBRES_REDUITS = { users: { first_name: true } } as const;
+
+const recurrenceDe = (doc: DocBrut): Recurrence | null => (doc.recurrence as Recurrence | null) ?? null;
 
 /** Les visuels d'un post, tels que la collection hub-media les rend a profondeur 1. */
 const visuelsDe = (relations: unknown): Visuel[] =>
@@ -262,6 +304,8 @@ export async function listerEvenements(
       sort: "starts_at",
       limit: 500,
       depth: 1,
+      select: CHAMPS_LISTE,
+      populate: MEMBRES_REDUITS,
       overrideAccess: false,
       user,
     }),
@@ -270,7 +314,7 @@ export async function listerEvenements(
 
   const resultat: EvenementCalendrier[] = [];
   for (const brut of docs) {
-    const doc = brut as DocEvenement;
+    const doc = unDoc(brut);
     const recurrence = recurrenceDe(doc);
     const base = {
       id: Number(doc.id),
@@ -318,7 +362,7 @@ export async function chargerEvenement(user: Utilisateur, id: number): Promise<E
     overrideAccess: false,
     user,
   });
-  const doc = docs[0] as DocEvenement | undefined;
+  const doc = premierDoc(docs);
   if (!doc) return null;
 
   const recurrence = recurrenceDe(doc);
@@ -395,7 +439,7 @@ async function listerPostsLies(payload: Payload, user: Utilisateur, matchId: num
     id: Number(p.id),
     titre: String(p.title ?? ""),
     debut: String(p.starts_at ?? ""),
-    statut: ((p as DocEvenement).status as StatutPost | null) ?? "to_create",
+    statut: (unDoc(p).status as StatutPost | null) ?? "to_create",
     annule: Boolean(p.cancelled),
   }));
 }
@@ -443,12 +487,14 @@ export async function listerPostsAFaire(user: Utilisateur, seulementLesMiens: bo
     sort: "starts_at",
     limit: 300,
     depth: 1,
+    select: CHAMPS_POST,
+    populate: MEMBRES_REDUITS,
     overrideAccess: false,
     user,
   });
   const maintenant = Date.now();
   return docs
-    .map((brut) => brut as DocEvenement)
+    .map((brut) => unDoc(brut))
     .filter((doc) => categorieDe(doc) === "post")
     .map((doc) => ({
       id: Number(doc.id),

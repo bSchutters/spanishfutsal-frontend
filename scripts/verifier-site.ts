@@ -51,8 +51,6 @@ const APIS = [
   '/api/public/seasons',
   '/api/public/matches',
   '/api/public/rankings',
-  '/api/public/sponsors',
-  '/api/public/joueurs-with-stats',
   // Route Payload : sans cookie, elle repond `{ user: null }` en 200.
   '/api/users/me',
 ]
@@ -342,7 +340,7 @@ async function main() {
     // Le proxy d'images : un fichier de public/, puis un media Payload, qui
     // arrive de Vercel Blob en production et du disque sans jeton.
     await verifierImage('/assets/images/webp/placeholder.webp', 'image statique via /_next/image')
-    const media = premierMedia(reponses['/api/public/sponsors']) ?? premierMedia(reponses['/api/public/joueurs-with-stats'])
+    const media = premierMedia(reponses['/api/public/matches'])
     if (media) {
       await verifierImage(media, 'media Payload via /_next/image')
     } else {

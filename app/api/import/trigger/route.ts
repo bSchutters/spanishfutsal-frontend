@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayloadClient } from '@/lib/payload'
 import { importMatches } from '@/lib/lffs/import-matches'
 import { importRankings } from '@/lib/lffs/import-rankings'
+import { noterPassage } from '@/hub/taches'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60 // Allow up to 60s on Vercel
@@ -71,12 +72,17 @@ async function runImport() {
       importMatches(payload),
     ])
 
+    await noterPassage(payload, 'import', true)
+
     return NextResponse.json({
       success: true,
       rankings: rankingsResult,
       matches: matchesResult,
     })
   } catch (error) {
+    await getPayloadClient()
+      .then((payload) => noterPassage(payload, 'import', false))
+      .catch(() => {})
     console.error('Import trigger error:', error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Unknown error' },

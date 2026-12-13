@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { VERSION_CACHE_MEDIAS } from "./versionCache";
 import { getCompetitionName } from "./getCompetitionName";
 import { getTeamsIndex } from "./getTeamsIndex";
+import { adressesDesSalles, type VenueAddress } from "./getVenues";
 import { getPayloadClient } from "./payload";
 import { resolveTeam } from "./teams";
 
@@ -17,13 +18,31 @@ export type Match = {
   awayIsClub: boolean;
   homeScore: number;
   awayScore: number;
+  /** Gagne par forfait : c'est l'adversaire qui ne s'est pas presente. */
+  forfait: boolean;
   venueId: number;
   venueName: string;
+  /** `null` quand la salle n'est pas en base ou n'a pas d'adresse. */
+  venueAddress: VenueAddress | null;
   serieReference: string;
   competitionName: string;
   liveLink: string;
   replayLink: string;
 };
+
+/**
+ * Ce que le navigateur recoit d'un match. Le lien du direct designe la salle de
+ * diffusion : seul le serveur en a besoin (voir la route du direct). Les pages
+ * n'en gardent qu'un oui ou non, pour qu'il ne parte pas dans le HTML.
+ */
+export type MatchPublic = Omit<Match, "liveLink"> & { hasLiveLink: boolean };
+
+export function matchsPublics(matchs: Match[]): MatchPublic[] {
+  return matchs.map(({ liveLink, ...reste }) => ({
+    ...reste,
+    hasLiveLink: Boolean(liveLink),
+  }));
+}
 
 /**
  * Source unique des matchs, partagee par la page et par la route publique. La
@@ -53,6 +72,11 @@ async function fetchMatchs(seasonId?: number | null): Promise<Match[]> {
     ...(season && { where: { season: { equals: season.id } } }),
   });
 
+  const adresses = await adressesDesSalles(
+    payload,
+    result.docs.map((m) => m.venue_id),
+  );
+
   // Le match d'essai (voir essaiDuDirect.ts) ne sort jamais d'ici : ni page,
   // ni API, ni sitemap. Filtre ici et non dans la requete : la colonne est
   // vide pour tous les matchs anterieurs a sa creation, et une clause
@@ -73,8 +97,10 @@ async function fetchMatchs(seasonId?: number | null): Promise<Match[]> {
       awayIsClub: away.isClub,
       homeScore: m.score_home,
       awayScore: m.score_away,
+      forfait: Boolean(m.forfait),
       venueId: m.venue_id,
       venueName: m.venue_name,
+      venueAddress: adresses.get(m.venue_id as number) ?? null,
       serieReference: m.serie_reference,
       competitionName:
         getCompetitionName(m.serie_reference, season) || m.serie_reference,
@@ -84,8 +110,8 @@ async function fetchMatchs(seasonId?: number | null): Promise<Match[]> {
   });
 }
 
-// Cle distincte de celle de la route publique : `unstable_cache` indexe sur la
-// cle, pas sur la fonction, et les deux ne renvoient pas la meme forme.
+// La saison demandee s'ajoute d'elle-meme a la cle : une entree par saison,
+// partagee par la page et par la route publique.
 export const getMatchs = unstable_cache(fetchMatchs, ["matches-page", VERSION_CACHE_MEDIAS], {
-  tags: ["matches", "teams"],
+  tags: ["matches", "teams", "venues"],
 });

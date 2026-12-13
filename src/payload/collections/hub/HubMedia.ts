@@ -1,12 +1,13 @@
 import type { Access, CollectionConfig } from 'payload'
 
-import { editionModule, estAdmin, lectureModule } from '@/hub/droits'
+import { editionModule, estAdmin, lectureModule, peutEditer } from '@/hub/droits'
 import { adminHub } from './partage'
 
 /** Celui qui a depose le fichier le retire, l'administrateur aussi. */
 const deposantOuAdmin: Access = ({ req: { user } }) => {
   if (estAdmin(user)) return true
-  if (!user) return false
+  // Un membre qui a perdu le calendrier ne touche plus a ses anciens depots.
+  if (!user || !peutEditer(user, 'calendar')) return false
   return { uploaded_by: { equals: user.id } }
 }
 
@@ -20,7 +21,9 @@ export const HubMedia: CollectionConfig = {
   slug: 'hub-media',
   labels: { singular: 'Visuel du Hub', plural: 'Visuels du Hub' },
   upload: {
-    mimeTypes: ['image/*', 'video/*'],
+    // Pas de SVG : il peut porter du script, et ces fichiers sont servis
+    // depuis l'adresse du site.
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/heif', 'video/*'],
     imageSizes: [
       {
         name: 'vignette',
@@ -59,6 +62,7 @@ export const HubMedia: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       label: 'Depose par',
+      access: { update: () => false },
       admin: { readOnly: true },
     },
   ],

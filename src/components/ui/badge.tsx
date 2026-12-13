@@ -17,6 +17,18 @@ const badgeVariants = cva(
           "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        // Un compte a signaler, a cote d'un libelle : les idees sans son vote.
+        compte:
+          "rounded-full border-0 bg-primary px-1.5 py-0 text-[11px] font-semibold leading-4 text-primary-foreground",
+        // Hub : une mention en cyan pale, une remise par exemple.
+        doux:
+          "border-transparent bg-primary/15 text-primary",
+        // Site : l'etiquette doree des cartes (competition, lieu, poste).
+        spanishGold:
+          "border-transparent bg-spanish-accent-2-light/10 font-bold uppercase text-spanish-accent-2",
+        // Site : la pastille rouge « En direct ».
+        direct:
+          "border-0 bg-red-600 font-bold uppercase text-white",
       },
     },
     defaultVariants: {

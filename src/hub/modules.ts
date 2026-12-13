@@ -22,7 +22,7 @@ export const LIBELLES_NIVEAUX: Record<Niveau, string> = {
 
 export type IconeModule = "calendar-days" | "users" | "radio" | "shopping-bag";
 export type IconeEntree =
-  IconeModule | "list-todo" | "lightbulb" | "chart-column" | "shirt";
+  IconeModule | "list-todo" | "lightbulb" | "chart-column" | "shirt" | "megaphone" | "trophy";
 
 export type EntreeModule = { nom: string; route: string; icone: IconeEntree };
 
@@ -62,15 +62,19 @@ export const MODULES = [
     navigation: [
       { nom: "Effectif", route: "/hub/joueurs/effectif", icone: "users" },
       { nom: "Stats", route: "/hub/joueurs/stats", icone: "chart-column" },
+      { nom: "Saison", route: "/hub/joueurs/saison", icone: "trophy" },
     ],
   },
   {
     key: "live",
     nom: "Direct",
-    description: "L'audience des diffusions, soirée par soirée.",
+    description: "L'audience des diffusions, soirée par soirée, et l'annonce du bandeau du site.",
     route: "/hub/direct",
     icone: "radio",
-    navigation: [{ nom: "Direct", route: "/hub/direct", icone: "radio" }],
+    navigation: [
+      { nom: "Direct", route: "/hub/direct", icone: "radio" },
+      { nom: "Retard", route: "/hub/retard", icone: "megaphone" },
+    ],
   },
   {
     key: "pack",

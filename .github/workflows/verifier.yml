@@ -1,0 +1,52 @@
+name: Verifier
+
+# Lint, types et tests sur chaque pull request vers la branche de production.
+#
+# Pense pour couter peu de minutes GitHub :
+# - une pull request seulement, jamais un simple push ;
+# - un nouveau commit annule la verification du precedent ;
+# - rien ne tourne pour un changement de documentation ;
+# - pas de build ni de base de donnees : deux a trois minutes par passage.
+
+on:
+  pull_request:
+    branches: [feat/payload-migration]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".claude/**"
+      - ".agents/**"
+
+concurrency:
+  group: verifier-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      # Les types des routes ne sont pas dans le depot : Next les genere ici,
+      # sans build.
+      - run: pnpm exec next typegen && pnpm exec tsc --noEmit
+
+      - run: pnpm test

@@ -1,21 +1,25 @@
 "use client";
 
+import Itineraire from "@/components/hub/itineraire";
+import { cn } from "@/lib/utils";
 import { Copy, ExternalLink, Lock, MapPin, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Etiquette, Pastille, PastilleStatut } from "@/components/hub/mise-en-page";
+import { Etiquette, LigneFiche, Pastille, PastilleStatut } from "@/components/hub/mise-en-page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Fenetre, FenetreContenu, FenetreDescription, FenetreEntete, FenetreTitre } from "@/components/hub/fenetre";
 import { Skeleton } from "@/components/ui/skeleton";
 import { changerStatut, lireEvenement, regenererPosts, supprimerEvenement } from "@/hub/actions/evenements";
@@ -27,19 +31,6 @@ import GalerieVisuels from "./galerie-visuels";
 import SelecteurStatut from "./selecteur-statut";
 
 const LIBELLES_CATEGORIE = { post: "Post", match: "Match", training: "Entraînement", other: "Autre" } as const;
-
-function lienCarte(adresse: string) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse)}`;
-}
-
-function Bloc({ titre, children }: { titre: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3">
-      <span className="text-xs font-medium text-muted-foreground sm:pt-0.5 sm:text-sm">{titre}</span>
-      <div className="min-w-0 text-sm">{children}</div>
-    </div>
-  );
-}
 
 /**
  * La fiche d'un evenement, dans une fenetre au centre de l'ecran. Le detail est relu a l'ouverture, avec les droits de
@@ -181,8 +172,10 @@ export default function DetailEvenement({
                 ) : null}
               </div>
             ) : null}
-            <FenetreEntete className="pe-28">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* La place des actions n'est reservee que sur la premiere ligne :
+                le titre, dessous, prend toute la largeur. */}
+            <FenetreEntete className="pe-5">
+              <div className={cn("flex min-h-9 flex-wrap items-center gap-2", peutEditer ? "pe-28" : "pe-8")}>
                 <Pastille couleur={type?.couleur} />
                 <span className="text-xs text-muted-foreground">
                   {type?.nom ?? LIBELLES_CATEGORIE[detail.categorie]}
@@ -196,7 +189,7 @@ export default function DetailEvenement({
                 ) : null}
                 {detail.recurrence.frequence !== "none" ? <Etiquette>Récurrent</Etiquette> : null}
               </div>
-              <FenetreTitre className={detail.annule ? "line-through opacity-70" : undefined}>{detail.titre}</FenetreTitre>
+              <FenetreTitre className={cn("break-words", detail.annule && "line-through opacity-70")}>{detail.titre}</FenetreTitre>
               <FenetreDescription>
                 {detail.journeeEntiere
                   ? formaterDate(detail.debut)
@@ -205,26 +198,24 @@ export default function DetailEvenement({
             </FenetreEntete>
 
             <div className="flex flex-col gap-4 px-5 py-4">
-              {detail.heureRdv ? <Bloc titre="Rendez-vous">{formaterHeure(detail.heureRdv)}</Bloc> : null}
+              {detail.heureRdv ? <LigneFiche titre="Rendez-vous">{formaterHeure(detail.heureRdv)}</LigneFiche> : null}
 
               {detail.lieuNom || detail.lieuAdresse ? (
-                <Bloc titre="Lieu">
+                <LigneFiche titre="Lieu">
                   <span>{detail.lieuNom}</span>
                   {detail.lieuAdresse ? (
-                    <a
-                      href={lienCarte(detail.lieuAdresse)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 flex items-center gap-1 text-primary hover:underline"
+                    <Itineraire
+                      destination={detail.lieuAdresse}
+                      className="mt-0.5 flex items-center gap-1 rounded-sm text-start text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                     >
-                      <MapPin className="size-3.5" aria-hidden="true" />
+                      <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                       {detail.lieuAdresse}
-                    </a>
+                    </Itineraire>
                   ) : null}
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
-              <Bloc titre="Flux">
+              <LigneFiche titre="Flux">
                 <ul className="flex flex-wrap gap-x-3 gap-y-1">
                   {flux.map((f) => (
                     <li key={f.id} className="flex items-center gap-1.5">
@@ -233,21 +224,21 @@ export default function DetailEvenement({
                     </li>
                   ))}
                 </ul>
-              </Bloc>
+              </LigneFiche>
 
               {responsables.length > 0 ? (
-                <Bloc titre="Responsables">{responsables.map((r) => r.nom).join(", ")}</Bloc>
+                <LigneFiche titre="Responsables">{responsables.map((r) => r.nom).join(", ")}</LigneFiche>
               ) : null}
 
               {detail.description ? (
-                <Bloc titre="Description">
+                <LigneFiche titre="Description">
                   <p className="whitespace-pre-wrap break-words">{detail.description}</p>
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
               {detail.categorie === "post" ? (
                 <>
-                  <Bloc titre="Statut">
+                  <LigneFiche titre="Statut">
                     {peutEditer ? (
                       <SelecteurStatut valeur={detail.post.statut} disabled={enCours} onChange={changerLeStatut} />
                     ) : (
@@ -256,11 +247,11 @@ export default function DetailEvenement({
                         libelle={LIBELLES_STATUT[detail.post.statut]}
                       />
                     )}
-                  </Bloc>
-                  {formats.length > 0 ? <Bloc titre="Formats">{formats.map((f) => f.nom).join(", ")}</Bloc> : null}
-                  {reseaux.length > 0 ? <Bloc titre="Réseaux">{reseaux.map((r) => r.nom).join(", ")}</Bloc> : null}
+                  </LigneFiche>
+                  {formats.length > 0 ? <LigneFiche titre="Formats">{formats.map((f) => f.nom).join(", ")}</LigneFiche> : null}
+                  {reseaux.length > 0 ? <LigneFiche titre="Réseaux">{reseaux.map((r) => r.nom).join(", ")}</LigneFiche> : null}
                   {detail.post.legende ? (
-                    <Bloc titre="Légende">
+                    <LigneFiche titre="Légende">
                       <p className="whitespace-pre-wrap break-words rounded-md bg-secondary/60 px-3 py-2">
                         {detail.post.legende}
                       </p>
@@ -268,15 +259,15 @@ export default function DetailEvenement({
                         <Copy aria-hidden="true" />
                         Copier la légende
                       </Button>
-                    </Bloc>
+                    </LigneFiche>
                   ) : null}
                   {detail.post.visuels.length > 0 ? (
-                    <Bloc titre="Visuels">
+                    <LigneFiche titre="Visuels">
                       <GalerieVisuels visuels={detail.post.visuels} />
-                    </Bloc>
+                    </LigneFiche>
                   ) : null}
                   {detail.post.lienVisuels || detail.post.lienPublication ? (
-                    <Bloc titre="Liens">
+                    <LigneFiche titre="Liens">
                       <div className="flex flex-col gap-1">
                         {detail.post.lienVisuels ? (
                           <a
@@ -301,23 +292,23 @@ export default function DetailEvenement({
                           </a>
                         ) : null}
                       </div>
-                    </Bloc>
+                    </LigneFiche>
                   ) : null}
-                  {detail.post.vues !== null ? <Bloc titre="Vues">{detail.post.vues}</Bloc> : null}
+                  {detail.post.vues !== null ? <LigneFiche titre="Vues">{detail.post.vues}</LigneFiche> : null}
                 </>
               ) : null}
 
               {detail.categorie === "match" ? (
                 <>
                   {detail.match.adversaire ? (
-                    <Bloc titre="Adversaire">
+                    <LigneFiche titre="Adversaire">
                       {detail.match.adversaire} · {detail.match.domicile ? "à domicile" : "à l'extérieur"}
-                    </Bloc>
+                    </LigneFiche>
                   ) : null}
-                  {detail.match.competition ? <Bloc titre="Compétition">{detail.match.competition}</Bloc> : null}
-                  {detail.match.score ? <Bloc titre="Score">{detail.match.score}</Bloc> : null}
+                  {detail.match.competition ? <LigneFiche titre="Compétition">{detail.match.competition}</LigneFiche> : null}
+                  {detail.match.score ? <LigneFiche titre="Score">{detail.match.score}</LigneFiche> : null}
                   {detail.postsLies.length > 0 || detail.verrouille ? (
-                    <Bloc titre="Posts">
+                    <LigneFiche titre="Posts">
                       {detail.postsLies.length > 0 ? (
                         <ul className="flex flex-col gap-1">
                           {detail.postsLies.map((post) => (
@@ -348,17 +339,17 @@ export default function DetailEvenement({
                           Regénérer les posts
                         </Button>
                       ) : null}
-                    </Bloc>
+                    </LigneFiche>
                   ) : null}
                 </>
               ) : null}
 
               {detail.notesInternes ? (
-                <Bloc titre="Notes internes">
+                <LigneFiche titre="Notes internes">
                   <p className="whitespace-pre-wrap break-words rounded-md border border-dashed border-border px-3 py-2">
                     {detail.notesInternes}
                   </p>
-                </Bloc>
+                </LigneFiche>
               ) : null}
 
               <div className="border-t border-border pt-4">
@@ -373,17 +364,17 @@ export default function DetailEvenement({
               </div>
             </div>
 
-            <Dialog
+            <AlertDialog
               open={regeneration.ouverte}
               onOpenChange={(ouverte) => setRegeneration((r) => ({ ...r, ouverte }))}
             >
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Regénérer les posts de ce match ?</DialogTitle>
-                  <DialogDescription>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Regénérer les posts de ce match ?</AlertDialogTitle>
+                  <AlertDialogDescription>
                     Crée les posts qui manquent pour les modèles actifs, sans toucher à ceux qui existent.
-                  </DialogDescription>
-                </DialogHeader>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
                 <label className="flex cursor-pointer items-start gap-2 text-sm">
                   <Checkbox
                     checked={regeneration.reinitialiser}
@@ -397,39 +388,52 @@ export default function DetailEvenement({
                     </span>
                   </span>
                 </label>
-                <DialogFooter>
-                  <Button
-                    type="button"
+                <AlertDialogFooter>
+                  <AlertDialogCancel
                     variant="hubSecondary"
                     onClick={() => setRegeneration({ ouverte: false, reinitialiser: false })}
                   >
                     Annuler
-                  </Button>
-                  <Button type="button" variant="hub" disabled={enCours} onClick={regenerer}>
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="hub"
+                    disabled={enCours}
+                    onClick={(e) => {
+                      // Ouverte pendant la regeneration, regenerer() la ferme une fois les posts crees.
+                      e.preventDefault();
+                      regenerer();
+                    }}
+                  >
                     {enCours ? "En cours…" : "Regénérer"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
 
-            <Dialog open={confirmation} onOpenChange={setConfirmation}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Supprimer cet événement ?</DialogTitle>
-                  <DialogDescription>
+            <AlertDialog open={confirmation} onOpenChange={setConfirmation}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Supprimer cet événement ?</AlertDialogTitle>
+                  <AlertDialogDescription>
                     « {detail.titre} » disparaîtra du calendrier et des flux. Cette action ne se défait pas.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button type="button" variant="hubSecondary" onClick={() => setConfirmation(false)}>
-                    Garder
-                  </Button>
-                  <Button type="button" variant="destructive" disabled={enCours} onClick={supprimer}>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel variant="hubSecondary">Garder</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    disabled={enCours}
+                    onClick={(e) => {
+                      // Ouverte pendant la suppression, supprimer() la ferme une fois l'evenement parti.
+                      e.preventDefault();
+                      supprimer();
+                    }}
+                  >
                     Supprimer
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         ) : (
           <div className="flex flex-col gap-3 px-5 py-6">

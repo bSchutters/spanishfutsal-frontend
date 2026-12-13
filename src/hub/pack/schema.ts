@@ -272,7 +272,7 @@ const emailOuVide = z
   .check(
     z.trim(),
     z.maxLength(200, "L'adresse est trop longue."),
-    z.refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "L'adresse e-mail n'est pas valide."),
+    z.refine((v) => v === "" || /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(v.slice(0, 200)), "L'adresse e-mail n'est pas valide."),
   );
 
 /** La commande envoyee depuis la page des joueurs. */

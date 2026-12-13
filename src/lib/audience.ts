@@ -102,6 +102,11 @@ export async function enregistrerBattement(
   matchId: number,
   visiteur: string,
   mesures: Mesures,
+  /**
+   * Consulte seulement quand il faut ouvrir une nouvelle ligne, jamais pour
+   * prolonger une presence : c'est la creation qui gonfle le compteur.
+   */
+  autoriserUneNouvellePresence?: () => Promise<boolean>,
 ): Promise<void> {
   const payload = await getPayloadClient();
   const maintenant = new Date().toISOString();
@@ -161,6 +166,7 @@ export async function enregistrerBattement(
   });
 
   if (totalDocs >= PLAFOND_VISITEURS) return;
+  if (autoriserUneNouvellePresence && !(await autoriserUneNouvellePresence())) return;
 
   await payload.create({
     collection: "live-audience",

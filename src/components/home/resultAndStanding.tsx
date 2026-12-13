@@ -1,44 +1,35 @@
 "use client";
 
+import { useMaintenant } from "@/hooks/useMaintenant";
+import { debutDuMatch, dernierResultat } from "@/lib/statutDuMatch";
 import { cn } from "@/lib/utils";
-import type { Match } from "@/lib/getMatchs";
+import type { MatchPublic as Match } from "@/lib/getMatchs";
 import type { Ranking } from "@/lib/getRankings";
-import { Separator } from "@radix-ui/react-separator";
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
-import BoxModule from "../layout/boxModule";
 import Team from "../team";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Card } from "../ui/card";
+import { Separator } from "../ui/separator";
 
 export default function ResultAndStanding({
   matchs,
   rankings,
+  genereLe,
 }: {
   matchs: Match[];
   rankings: Ranking[];
+  /** L'instant ou le serveur a genere la page, pour le premier rendu. */
+  genereLe: number;
 }) {
-  const lastFinishedMatch = useMemo(() => {
-    const now = new Date();
+  const maintenant = useMaintenant(genereLe);
 
-    return matchs
-      .filter((match) => {
-        if (!match.date || !match.time) return false;
-        const matchDate = new Date(
-          `${match.date}T${match.time.padEnd(5, ":00")}`
-        );
-        const oneHourAfter = new Date(matchDate.getTime() + 70 * 60 * 1000);
-        const scoreAvailable =
-          match.homeScore !== null && match.awayScore !== null;
-        return oneHourAfter < now && scoreAvailable;
-      })
-      .map((match) => ({
-        ...match,
-        matchDate: new Date(`${match.date}T${match.time.padEnd(5, ":00")}`),
-      }))
-      .sort((a, b) => b.matchDate.getTime() - a.matchDate.getTime())[0];
-  }, [matchs]);
+  const lastFinishedMatch = useMemo(
+    () => dernierResultat(matchs, maintenant),
+    [matchs, maintenant],
+  );
 
   const index = rankings.findIndex((team) => team.isClub);
   const previousTeam = rankings[index - 1];
@@ -46,10 +37,14 @@ export default function ResultAndStanding({
   const currentTeam = rankings[index];
   const nextTeam = rankings[index + 1];
   const nextNextTeam = rankings[index + 2];
+  // Club absent du classement (nom non reconnu, debut de saison) : le haut du
+  // tableau, plutot qu'une carte presque vide.
   const standingCompact =
-    index === 0
+    index < 0
+      ? rankings.slice(0, 3)
+      : index === 0
       ? [currentTeam, nextTeam, nextNextTeam].filter(Boolean)
-      : index === 11
+      : index === rankings.length - 1
         ? [previousTeam, previousPreviousTeam, currentTeam].filter(Boolean)
         : [previousTeam, currentTeam, nextTeam].filter(Boolean);
 
@@ -58,8 +53,8 @@ export default function ResultAndStanding({
     <section className="mt-16 flex flex-col lg:flex-row w-11/12 lg:gap-6 gap-12 container">
       {/* Last result */}
       <div className=" lg:w-4/5 w-full flex flex-col lg:gap-6 gap-4">
-        <div className="flex justify-between items-center w-full">
-          <p className="font-marjorie italic font-bold">Dernier résultat</p>
+        <div className="flex flex-wrap justify-between items-center gap-2 w-full">
+          <h2 className="font-marjorie italic font-bold">Dernier résultat</h2>
           {/* `asChild` : le lien devient le bouton lui-meme. Un lien dans un
               bouton, c'est deux cibles imbriquees, et la vraie cible cliquable
               (le lien) ne faisait que 16 px de haut. */}
@@ -67,17 +62,18 @@ export default function ResultAndStanding({
             <Link href="/matchs">voir tous les résultats</Link>
           </Button>
         </div>
-        <BoxModule className="flex flex-col gap-6">
-          <div className="flex justify-between w-full">
-            <Badge className="uppercase bg-spanish-accent-2-light/10 text-spanish-accent-2 font-bold">
-              {lastFinishedMatch.matchDate.toLocaleDateString("fr-FR", {
+        <Card className="flex flex-col gap-6">
+          <div className="flex flex-wrap justify-between gap-2 w-full">
+            <Badge variant="spanishGold">
+              {new Date(debutDuMatch(lastFinishedMatch)).toLocaleDateString("fr-FR", {
+                timeZone: "Europe/Brussels",
                 day: "2-digit",
                 month: "long",
                 year: "numeric",
               })}{" "}
               • {lastFinishedMatch.time}
             </Badge>
-            <Badge className="uppercase bg-spanish-accent-2-light/10 text-spanish-accent-2 font-bold">
+            <Badge variant="spanishGold">
               {["AMICAL", "TOURNOIS"].includes(lastFinishedMatch.serieReference)
                 ? lastFinishedMatch.competitionName
                 : `LFFS ${lastFinishedMatch.competitionName}`}
@@ -88,6 +84,7 @@ export default function ResultAndStanding({
               logo={lastFinishedMatch.homeTeamLogo}
               teamName={lastFinishedMatch.homeTeam}
               isClub={lastFinishedMatch.homeIsClub}
+                  forfait={lastFinishedMatch.forfait && !lastFinishedMatch.homeIsClub}
               logoFirst
               className="w-1/3"
             />
@@ -100,30 +97,44 @@ export default function ResultAndStanding({
               logo={lastFinishedMatch.awayTeamLogo}
               teamName={lastFinishedMatch.awayTeam}
               isClub={lastFinishedMatch.awayIsClub}
+                  forfait={lastFinishedMatch.forfait && !lastFinishedMatch.awayIsClub}
               logoFirst={{ base: true, sm: false }}
               className="w-1/3"
             />
           </div>
           <div className="flex gap-2 items-center justify-center w-full">
-            <Badge className="uppercase bg-spanish-accent-2-light/10 text-spanish-accent-2 font-bold">
-              <MapPin />
-              <p className="text-sm font-semibold">
-                {lastFinishedMatch.venueName}
-              </p>
-            </Badge>
+            {/* Un nom de salle peut etre long : il passe a la ligne dans son
+                etiquette au lieu de pousser la page en largeur. Sans salle
+                connue, pas d'epingle seule. */}
+            {lastFinishedMatch.venueName ? (
+              <Badge variant="spanishGold" className="h-auto max-w-full shrink whitespace-normal text-center">
+                <MapPin className="shrink-0" />
+                <p className="min-w-0 text-sm font-semibold break-words">
+                  {lastFinishedMatch.venueName}
+                </p>
+              </Badge>
+            ) : null}
           </div>
-        </BoxModule>
+        </Card>
       </div>
-      <Separator className="w-0.5 rounded-full bg-spanish-bg-lighter" />
+      {/* Visible en ligne seulement, ou il s'etire sur la hauteur des blocs.
+          En colonne il ne fait aucune hauteur mais reste un enfant de la
+          section : il double l'ecart entre les deux blocs, comme avant. Non
+          decoratif, comme le separateur Radix qu'il remplace. */}
+      <Separator
+        orientation="vertical"
+        decorative={false}
+        className="self-stretch rounded-full bg-spanish-bg-lighter data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-0.5"
+      />
       {/* Standing  */}
       <div className=" lg:w-1/2 w-full flex flex-col lg:gap-6 gap-4">
-        <div className="flex justify-between items-center w-full">
-          <p className="font-marjorie italic font-bold">Classement</p>
+        <div className="flex flex-wrap justify-between items-center gap-2 w-full">
+          <h2 className="font-marjorie italic font-bold">Classement</h2>
           <Button asChild>
             <Link href="/classement">voir le classement complet</Link>
           </Button>
         </div>
-        <BoxModule className="flex flex-col h-full">
+        <Card className="flex flex-col h-full">
           {/* Meme gris que l'en-tete de la page classement : l'ancien bleu
               (#364a68 sur #122642) faisait un contraste de 1,7 pour 4,5 exige. */}
           <div className="flex justify-between items-center w-full font-bold uppercase text-white/70">
@@ -134,6 +145,11 @@ export default function ResultAndStanding({
             <p>PTS</p>
           </div>
           <div className="w-full flex flex-col">
+            {standingCompact.length === 0 ? (
+              <p className="p-2 text-sm text-white/70">
+                Il sera affiché dès sa publication par la LFFS.
+              </p>
+            ) : null}
             {standingCompact.map((team) => (
               <div
                 key={team.teamName}
@@ -149,10 +165,10 @@ export default function ResultAndStanding({
                       : ""
                 )}
               >
-                <div className="flex gap-4 ">
+                <div className="flex min-w-0 gap-4">
                   <p
                     className={cn(
-                      "italic font-marjorie font-bold xl:text-base text-sm",
+                      "shrink-0 italic font-marjorie font-bold xl:text-base text-sm",
                       team.isClub
                         ? "text-spanish-accent-2"
                         : ""
@@ -162,7 +178,7 @@ export default function ResultAndStanding({
                   </p>
                   <p
                     className={cn(
-                      "xl:text-base text-sm",
+                      "min-w-0 break-words xl:text-base text-sm",
                       team.isClub
                         ? "font-bold text-spanish-accent-2"
                         : ""
@@ -173,7 +189,7 @@ export default function ResultAndStanding({
                 </div>
                 <p
                   className={cn(
-                    "italic font-marjorie xl:text-base text-sm",
+                    "shrink-0 ps-3 italic font-marjorie xl:text-base text-sm",
                     team.isClub
                       ? "text-spanish-accent-2 font-bold"
                       : ""
@@ -184,7 +200,7 @@ export default function ResultAndStanding({
               </div>
             ))}
           </div>
-        </BoxModule>
+        </Card>
       </div>
     </section>
   );

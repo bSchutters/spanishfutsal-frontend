@@ -1,6 +1,6 @@
-import type { GlobalConfig } from 'payload'
+import type { FieldAccess, GlobalConfig } from 'payload'
 
-import { editionModule, lectureModule } from '@/hub/droits'
+import { editionModule, lectureModule, peutEditer } from '@/hub/droits'
 import { genererJetonLien } from '@/hub/pack/acces'
 import { adminGlobalHub } from '../collections/hub/partage'
 
@@ -9,6 +9,9 @@ import { adminGlobalHub } from '../collections/hub/partage'
  * lien secret, mot de passe) et les prix des flocages, les memes pour tout
  * article floquable. Ils se reglent depuis le Hub, page Catalogue.
  */
+/** Le secret du lien et le mot de passe de la page : pour qui gere le Pack, pas pour qui le consulte. */
+const editeurDuPack: FieldAccess = ({ req: { user } }) => peutEditer(user, 'pack')
+
 export const PackSettings: GlobalConfig = {
   slug: 'pack-settings',
   label: 'Reglages du pack',
@@ -49,9 +52,10 @@ export const PackSettings: GlobalConfig = {
       hooks: {
         beforeValidate: [({ value }) => (typeof value === 'string' && value.length > 0 ? value : genererJetonLien())],
       },
+      access: { read: editeurDuPack },
       admin: { readOnly: true, description: 'Le secret du lien de la page des joueurs.' },
     },
-    { name: 'password', type: 'text', label: 'Mot de passe de la page' },
+    { name: 'password', type: 'text', label: 'Mot de passe de la page', access: { read: editeurDuPack } },
     {
       type: 'row',
       fields: [

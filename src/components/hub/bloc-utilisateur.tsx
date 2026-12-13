@@ -4,6 +4,7 @@ import { ChevronsUpDown, Globe, LogOut, ShieldCheck, SlidersHorizontal, UserRoun
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,12 +44,9 @@ export default function BlocUtilisateur({
         className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent"
         aria-label="Menu du compte"
       >
-        <span
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
-          aria-hidden="true"
-        >
-          {lettres}
-        </span>
+        <Avatar aria-hidden="true">
+          <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{lettres}</AvatarFallback>
+        </Avatar>
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="truncate text-sm font-medium">{nom}</span>
           {montrerEmail ? <span className="truncate text-[11px] text-muted-foreground">{email}</span> : null}

@@ -3,6 +3,7 @@ import { canWrite, canDelete, isAuthenticated, isHidden, withFieldPermissions } 
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidateCache'
 import { annulerMatchSupprime, chargerContexte, synchroniserMatch } from '@/hub/matchs/synchro'
 import type { MatchLffs } from '@/hub/matchs/construction'
+import { seulesLesStatsChangent } from '@/hub/matchs/champs-stats'
 
 export const Matches: CollectionConfig = {
   slug: 'matches',
@@ -16,7 +17,9 @@ export const Matches: CollectionConfig = {
        * lui. Un echec est consigne sans faire echouer l'import LFFS, la
        * reconciliation quotidienne du Hub rattrape ce qui a ete manque.
        */
-      async ({ doc, req }) => {
+      async ({ doc, previousDoc, operation, req }) => {
+        // Une feuille de stats enregistree ne change rien au calendrier.
+        if (operation === 'update' && seulesLesStatsChangent(previousDoc, doc)) return doc
         try {
           const contexte = await chargerContexte(req.payload, req)
           await synchroniserMatch(req.payload, doc as MatchLffs, contexte, req)
@@ -135,6 +138,25 @@ export const Matches: CollectionConfig = {
         position: 'sidebar',
         description:
           "Sert a eprouver le direct sans rencontre, depuis /api/salle-essai en developpement. Jamais affiche sur le site ni dans les API publiques ; ses traces d'audience et son rapport restent a part des vrais. Un seul suffit, le site le cree lui-meme.",
+      },
+    },
+    {
+      name: 'own_goals',
+      type: 'number',
+      defaultValue: 0,
+      min: 0,
+      label: "Buts contre son camp de l'adversaire",
+      admin: {
+        description: "Des buts du club au score, sans auteur chez nous. Saisis depuis la feuille de stats du Hub.",
+      },
+    },
+    {
+      name: 'forfait',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Gagné par forfait',
+      admin: {
+        description: "Les buts du score ne sont attribués à personne. Saisi depuis la feuille de stats du Hub.",
       },
     },
     {

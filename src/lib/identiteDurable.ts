@@ -5,7 +5,11 @@
  * match a l'autre. C'est la seule mesure que le comptage anonyme ne peut pas
  * donner, puisque celui-ci oublie tout a la fermeture de l'onglet.
  *
- * Rien n'est ecrit avant que la personne n'ait ferme le bandeau. C'est le point
+ * Rien n'est ecrit avant que la personne n'ait accepte dans le bandeau. Si elle
+ * refuse, seul son refus est retenu, pour ne pas lui reposer la question a
+ * chaque page, et aucun numero n'est cree.
+ *
+ * Rien n'est ecrit avant que la personne n'ait repondu au bandeau. C'est le point
  * qui compte : un identifiant qui survit a la session est un suivi, et un suivi
  * se decide avant, pas apres. Tant que le bandeau n'est pas ferme, le site
  * compte comme il l'a toujours fait, en anonyme et le temps d'un onglet.
@@ -49,7 +53,7 @@ function prevenirLesAbonnes(): void {
   for (const rappel of ecouteurs) rappel();
 }
 
-/** Le bandeau a-t-il deja ete ferme sur cet appareil ? */
+/** La personne a-t-elle accepte la mesure sur cet appareil ? */
 export function accordDonne(): boolean {
   try {
     return localStorage.getItem(CLE_ACCORD) === "oui";
@@ -59,7 +63,37 @@ export function accordDonne(): boolean {
   }
 }
 
-/** Ferme le bandeau et cree l'identite, dans cet ordre et pas avant. */
+/**
+ * La personne a-t-elle repondu, par oui ou par non ? C'est ce qui masque le
+ * bandeau. Le script du gabarit lit les deux memes valeurs avant le premier
+ * rendu (voir app/(app)/layout.tsx).
+ */
+export function reponseDonnee(): boolean {
+  try {
+    const reponse = localStorage.getItem(CLE_ACCORD);
+    return reponse === "oui" || reponse === "non";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Retient le refus et efface le numero s'il existait : refuser apres avoir
+ * accepte retire donc l'accord. Le site compte alors en anonyme, le temps d'un
+ * onglet, comme avant toute reponse.
+ */
+export function refuserLAccord(): void {
+  try {
+    localStorage.setItem(CLE_ACCORD, "non");
+    localStorage.removeItem(CLE_IDENTITE);
+  } catch {
+    // Sans stockage, rien n'a pu etre ecrit non plus : le refus est deja effectif.
+  }
+
+  prevenirLesAbonnes();
+}
+
+/** Retient l'accord et cree l'identite, dans cet ordre et pas avant. */
 export function donnerLAccord(): void {
   try {
     localStorage.setItem(CLE_ACCORD, "oui");
@@ -74,7 +108,7 @@ export function donnerLAccord(): void {
   prevenirLesAbonnes();
 }
 
-/** L'identite durable, ou null tant que le bandeau n'a pas ete ferme. */
+/** L'identite durable, ou null tant que la personne n'a pas accepte. */
 export function identiteDurable(): string | null {
   try {
     if (!accordDonne()) return null;

@@ -5,8 +5,11 @@ import * as z from "zod/mini";
 
 import type { Resultat } from "@/hub/actions/evenements";
 import { idsFluxAutorises } from "@/hub/droits";
+import { messageDErreur } from "@/hub/erreurs";
+import { estAdressePush } from "@/hub/rappels/adresse-push";
 import { clePubliqueVapid, envoyerAPersonne } from "@/hub/rappels/envoi";
 import { exigerAccesHub } from "@/hub/session";
+import { NOM_DU_HUB } from "@/hub/club";
 import { getPayloadClient } from "@/lib/payload";
 
 z.config({ jitless: true });
@@ -17,17 +20,16 @@ z.config({ jitless: true });
  * la personne connectee.
  */
 
+/** Largement au-dessus d'un usage reel : telephone, tablette, ordinateurs. */
+const APPAREILS_MAX = 20;
+
 const schemaAbonnement = z.object({
   endpoint: z.string().check(z.minLength(1), z.maxLength(2000)),
-  keys: z.object({ p256dh: z.string().check(z.minLength(1)), auth: z.string().check(z.minLength(1)) }),
+  keys: z.object({ p256dh: z.string().check(z.minLength(1), z.maxLength(200)), auth: z.string().check(z.minLength(1), z.maxLength(100)) }),
   userAgent: z.optional(z.string().check(z.maxLength(500))),
 });
 
-function messageDe(erreur: unknown): string {
-  return erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string"
-    ? erreur.message
-    : "L'opération a échoué.";
-}
+const messageDe = (erreur: unknown) => messageDErreur(erreur, "L'opération a échoué.");
 
 /** La cle publique que le navigateur donne au service push pour s'abonner. */
 export async function lireClePublique(): Promise<Resultat<{ cle: string }>> {
@@ -42,11 +44,16 @@ export async function enregistrerAbonnement(saisie: unknown): Promise<Resultat> 
   const lecture = schemaAbonnement.safeParse(saisie);
   if (!lecture.success) return { ok: false, erreur: "Abonnement illisible." };
   const { endpoint, keys, userAgent } = lecture.data;
+  if (!estAdressePush(endpoint)) return { ok: false, erreur: "Ce navigateur n'est pas reconnu pour les notifications." };
 
   const payload = await getPayloadClient();
   try {
     const existant = await payload.find({ collection: "push-subscriptions", where: { endpoint: { equals: endpoint } }, limit: 1, depth: 0 });
     const data = { user: Number(user.id), endpoint, keys, user_agent: userAgent ?? null };
+    if (!existant.docs[0]) {
+      const { totalDocs } = await payload.count({ collection: "push-subscriptions", where: { user: { equals: user.id } } });
+      if (totalDocs >= APPAREILS_MAX) return { ok: false, erreur: "Trop d'appareils abonnés. Retirez-en un depuis son navigateur." };
+    }
     if (existant.docs[0]) {
       await payload.update({ collection: "push-subscriptions", id: existant.docs[0].id, data, depth: 0 });
     } else {
@@ -108,7 +115,7 @@ export async function envoyerNotificationDeTest(): Promise<Resultat<{ envoyes: n
   const { user } = await exigerAccesHub();
   const payload = await getPayloadClient();
   const r = await envoyerAPersonne(payload, Number(user.id), {
-    title: "Hub UDA",
+    title: NOM_DU_HUB,
     body: "Les notifications fonctionnent sur cet appareil.",
     url: "/hub/profil",
     tag: "essai",

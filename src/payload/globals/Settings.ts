@@ -34,6 +34,35 @@ export const Settings: GlobalConfig = {
           "Le site ne cherche une diffusion qu'autour du coup d'envoi. Cochez cette case pour qu'il interroge tout de suite la salle XbotGo du prochain match, le temps d'un essai en arrivant. Sans effet sur YouTube, dont la recherche reste limitee a sa fenetre pour ne pas gaspiller le quota. Pensez a decocher ensuite.",
       },
     },
+    // L'annonce du direct. Elle se regle depuis le Hub, page Retard du module
+    // Direct : ces quatre champs ne sont que l'endroit ou elle est gardee.
+    {
+      name: 'live_delay_match',
+      type: 'number',
+      label: 'Annonce de retard : rencontre',
+      admin: {
+        description:
+          "L'identifiant de la rencontre dont le direct est annonce en retard. Se regle depuis le Hub, page Direct. Vide : aucune annonce.",
+      },
+    },
+    {
+      name: 'live_delay_time',
+      type: 'text',
+      label: 'Annonce de retard : nouvelle heure',
+    },
+    {
+      name: 'live_delay_message',
+      type: 'text',
+      label: 'Annonce de retard : message',
+    },
+    {
+      name: 'live_delay_kind',
+      type: 'text',
+      label: 'Annonce de retard : genre',
+      admin: {
+        description: 'arrive, incertain ou annule. Se regle depuis le Hub.',
+      },
+    },
     {
       name: 'replays_auto',
       type: 'checkbox',

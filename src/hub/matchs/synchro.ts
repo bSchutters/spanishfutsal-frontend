@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest } from "payload";
 
 import type { Statut } from "@/hub/calendrier/schema";
+import { NOM_DU_CLUB } from "@/hub/club";
 import { idDe } from "@/hub/droits";
 import { lexicalVersTexte, texteVersLexical } from "@/hub/texte";
 import { getTeamsIndex } from "@/lib/getTeamsIndex";
@@ -17,6 +18,7 @@ import {
 } from "./construction";
 import { planifierPosts, type ContextePosts, type ModelePost, type ModePlan, type PostExistant } from "./posts";
 import { variablesDe } from "./variables";
+import { type DocBrut, lesDocs, premierDoc } from "@/hub/source";
 
 /**
  * La synchronisation entre la collection Matchs, remplie par l'import LFFS,
@@ -91,7 +93,7 @@ export async function chargerContexte(payload: Payload, req?: Req): Promise<Cont
 
   return {
     construction: {
-      nomClub: nomClubEquipe || String(reglages.club_display_name ?? "UD Asturiana"),
+      nomClub: nomClubEquipe || String(reglages.club_display_name ?? NOM_DU_CLUB),
       motifClub: String(reglages.club_match_pattern ?? ""),
       equipes,
       salles: sallesParId,
@@ -125,9 +127,7 @@ export async function chargerContexte(payload: Payload, req?: Req): Promise<Cont
   };
 }
 
-type DocEvenement = Record<string, unknown> & { id: number | string };
-
-async function evenementParLffsId(payload: Payload, lffsId: number, req: Req): Promise<DocEvenement | null> {
+async function evenementParLffsId(payload: Payload, lffsId: number, req: Req): Promise<DocBrut | null> {
   const { docs } = await payload.find({
     collection: "events",
     where: { lffs_id: { equals: lffsId } },
@@ -135,7 +135,7 @@ async function evenementParLffsId(payload: Payload, lffsId: number, req: Req): P
     depth: 0,
     req: req as PayloadRequest | undefined,
   });
-  return (docs[0] as DocEvenement | undefined) ?? null;
+  return (premierDoc(docs)) ?? null;
 }
 
 async function postsDuMatch(payload: Payload, evenementId: number, req: Req): Promise<PostExistant[]> {
@@ -146,7 +146,7 @@ async function postsDuMatch(payload: Payload, evenementId: number, req: Req): Pr
     depth: 0,
     req: req as PayloadRequest | undefined,
   });
-  return (docs as DocEvenement[])
+  return lesDocs(docs)
     .map((p) => ({
       id: Number(p.id),
       modeleId: idOuNull(p.template) ?? 0,
@@ -166,7 +166,7 @@ async function postsDuMatch(payload: Payload, evenementId: number, req: Req): Pr
 /** Cree et modifie les posts d'un match selon le plan. Renvoie ce qui a ete ecrit. */
 async function appliquerPlan(
   payload: Payload,
-  evenement: DocEvenement,
+  evenement: DocBrut,
   match: MatchLffs,
   champs: ChampsMatch,
   contexte: ContexteSynchro,
@@ -232,7 +232,7 @@ export async function synchroniserMatch(
       },
       depth: 0,
       req: req as PayloadRequest | undefined,
-    })) as DocEvenement;
+    })) as DocBrut;
     await appliquerPlan(payload, cree, match, champs, contexte, "synchro", req);
     return "cree";
   }
@@ -289,7 +289,7 @@ export async function synchroniserMatch(
     }
   }
 
-  const evenement = { ...existant, ...data } as DocEvenement;
+  const evenement = { ...existant, ...data } as DocBrut;
   const posts = await appliquerPlan(payload, evenement, match, champs, contexte, "synchro", req);
   if (posts.crees + posts.modifies > 0) modifie = true;
   return modifie ? "modifie" : "inchange";
@@ -370,7 +370,7 @@ export async function reconcilierMatchs(payload: Payload): Promise<{
     limit: 1000,
     depth: 0,
   });
-  for (const evenement of evenements as DocEvenement[]) {
+  for (const evenement of lesDocs(evenements)) {
     const lffsId = typeof evenement.lffs_id === "number" ? evenement.lffs_id : null;
     if (lffsId !== null && !connus.has(lffsId) && (await annulerMatchSupprime(payload, lffsId))) bilan.annules++;
   }
@@ -388,7 +388,7 @@ export async function regenererPosts(
   reinitialiser: boolean,
 ): Promise<{ ok: true; crees: number; modifies: number } | { ok: false; erreur: string }> {
   const { docs } = await payload.find({ collection: "events", where: { id: { equals: evenementId } }, limit: 1, depth: 0 });
-  const evenement = docs[0] as DocEvenement | undefined;
+  const evenement = premierDoc(docs);
   if (!evenement || evenement.source !== "lffs" || typeof evenement.lffs_id !== "number") {
     return { ok: false, erreur: "Seul un match synchronisé avec la LFFS a des posts à générer." };
   }

@@ -1,6 +1,7 @@
 import type { UtilisateurSession } from "@/hub/session";
 import { getPayloadClient } from "@/lib/payload";
-import { membreDe, nomDuMembre, type Doc, type FluxChoix, type Membre } from "./schema";
+import { membreDe, nomDuMembre, type FluxChoix, type Membre } from "./schema";
+import { lesDocs, premierDoc } from "@/hub/source";
 
 export { membreDe, nomDuMembre, type FluxChoix, type Membre };
 
@@ -23,7 +24,7 @@ export async function listerMembres(user: UtilisateurSession): Promise<Membre[]>
     overrideAccess: false,
     user,
   });
-  return (docs as Doc[])
+  return lesDocs(docs)
     .map(membreDe)
     .sort(
       (a, b) =>
@@ -43,7 +44,7 @@ export async function chargerMembre(user: UtilisateurSession, id: number): Promi
     overrideAccess: false,
     user,
   });
-  const doc = docs[0] as Doc | undefined;
+  const doc = premierDoc(docs);
   return doc ? membreDe(doc) : null;
 }
 

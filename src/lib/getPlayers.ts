@@ -2,13 +2,48 @@ import { unstable_cache } from 'next/cache'
 import { VERSION_CACHE_MEDIAS } from './versionCache'
 import { getPayloadClient } from './payload'
 import type { Poste } from './postes'
+import { statsDuJoueur, type FeuilleDeMatch, type StatsDeSaison } from './statsJoueur'
 
 /**
- * Source unique de l'effectif et de ses statistiques, partagee par la page
- * /equipe et par la route publique. La page la lit directement, ce qui met les
- * joueurs dans le HTML des la premiere frame.
+ * Ce que le site lit d'une fiche joueur. Payload rend ses documents sans type
+ * precis : ils sont ramenes a cette forme une fois, a la sortie de la base, et
+ * tout ce qui suit est verifie par le compilateur.
  */
-async function getPlayersWithStats() {
+type FicheJoueur = {
+  id: number
+  prenom: string
+  nom: string
+  numero: number
+  poste: Poste | null
+  photo: { url: string | null } | null
+  actif: boolean
+  capitaine: boolean
+}
+
+type JoueurEnCache = FicheJoueur & { stats: StatsDeSaison | null }
+
+function ficheJoueur(doc: Record<string, unknown>): FicheJoueur {
+  const photo = doc.photo
+  const url =
+    photo && typeof photo === 'object' ? (photo as { url?: string | null }).url ?? null : null
+
+  return {
+    id: doc.id as number,
+    prenom: (doc.prenom as string) ?? '',
+    nom: (doc.nom as string) ?? '',
+    numero: doc.numero as number,
+    poste: (doc.poste as Poste | null | undefined) ?? null,
+    photo: photo && typeof photo === 'object' ? { url } : null,
+    actif: Boolean(doc.actif),
+    capitaine: Boolean(doc.capitaine),
+  }
+}
+
+/**
+ * Source unique de l'effectif et de ses statistiques. La page la lit
+ * directement, ce qui met les joueurs dans le HTML des la premiere frame.
+ */
+async function getPlayersWithStats(): Promise<JoueurEnCache[]> {
   const payload = await getPayloadClient()
 
   const seasonsResult = await payload.find({
@@ -25,8 +60,7 @@ async function getPlayersWithStats() {
     depth: 1,
   })
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let matches: any[] = []
+  let matchs: FeuilleDeMatch[] = []
   if (activeSeason) {
     const matchesResult = await payload.find({
       collection: 'matches',
@@ -34,69 +68,12 @@ async function getPlayersWithStats() {
       limit: 1000,
       depth: 2,
     })
-    matches = matchesResult.docs
+    matchs = matchesResult.docs as FeuilleDeMatch[]
   }
 
-  const playersWithStats = playersResult.docs.map((player) => {
-    const stats = {
-      matchesPlayed: 0,
-      goals: 0,
-      assists: 0,
-      yellowCards: 0,
-      redCards: 0,
-      cleanSheets: 0,
-      isGoalkeeper: player.poste === 'Gardien',
-    }
-
-    for (const match of matches) {
-      if (match.field_players_stats) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const playerStat = match.field_players_stats.find((s: any) => {
-          const joueurId = typeof s.joueur === 'object' && s.joueur !== null ? s.joueur.id : s.joueur
-          return joueurId === player.id
-        })
-        if (playerStat) {
-          stats.matchesPlayed++
-          stats.goals += playerStat.goals || 0
-          stats.assists += playerStat.assists || 0
-          stats.yellowCards += playerStat.yellow_cards || 0
-          stats.redCards += playerStat.red_cards || 0
-        }
-      }
-
-      if (match.goalkeeper_stats) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const gkStat = match.goalkeeper_stats.find((s: any) => {
-          const joueurId = typeof s.joueur === 'object' && s.joueur !== null ? s.joueur.id : s.joueur
-          return joueurId === player.id
-        })
-        if (gkStat) {
-          stats.matchesPlayed++
-          stats.isGoalkeeper = true
-          stats.goals += gkStat.goals || 0
-          stats.assists += gkStat.assists || 0
-          stats.cleanSheets += gkStat.clean_sheet ? 1 : 0
-          stats.yellowCards += gkStat.yellow_cards || 0
-          stats.redCards += gkStat.red_cards || 0
-        }
-      }
-    }
-
-    const photo = player.photo && typeof player.photo === 'object'
-      ? { url: (player.photo as { url?: string }).url }
-      : null
-
-    return {
-      id: player.id,
-      prenom: player.prenom,
-      nom: player.nom,
-      numero: player.numero,
-      poste: player.poste,
-      photo,
-      stats,
-      actif: player.actif,
-      capitaine: player.capitaine,
-    }
+  const actifs = playersResult.docs.map((doc) => {
+    const fiche = ficheJoueur(doc)
+    return { ...fiche, stats: statsDuJoueur(fiche, matchs) }
   })
 
   const inactiveResult = await payload.find({
@@ -106,25 +83,9 @@ async function getPlayersWithStats() {
     depth: 1,
   })
 
-  const inactivePlayers = inactiveResult.docs.map((player) => {
-    const photo = player.photo && typeof player.photo === 'object'
-      ? { url: (player.photo as { url?: string }).url }
-      : null
+  const anciens = inactiveResult.docs.map((doc) => ({ ...ficheJoueur(doc), stats: null }))
 
-    return {
-      id: player.id,
-      prenom: player.prenom,
-      nom: player.nom,
-      numero: player.numero,
-      poste: player.poste,
-      photo,
-      stats: null,
-      actif: player.actif,
-      capitaine: player.capitaine,
-    }
-  })
-
-  return [...playersWithStats, ...inactivePlayers]
+  return [...actifs, ...anciens]
 }
 
 export const getPlayers = unstable_cache(getPlayersWithStats, ['players-page', VERSION_CACHE_MEDIAS], {
@@ -164,14 +125,12 @@ const NO_STATS: PlayerStats = {
 
 /**
  * Mise en forme pour l'affichage : photo de repli, statistiques toujours
- * presentes. Reprend a l'identique ce que faisait le store cote client, pour
- * que la page serveur et la page d'accueil montrent les memes joueurs.
+ * presentes, pour que la page /equipe et l'accueil montrent les memes joueurs.
  */
 export async function getPlayersForDisplay(): Promise<Player[]> {
   const players = await getPlayers()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (players as any[]).map((p) => ({
+  return players.map((p) => ({
     id: p.id,
     nom: p.nom,
     prenom: p.prenom,
@@ -180,12 +139,12 @@ export async function getPlayersForDisplay(): Promise<Player[]> {
     poste: p.poste,
     stats: p.stats
       ? {
-          goals: p.stats.goals || 0,
-          assists: p.stats.assists || 0,
-          yellowCards: p.stats.yellowCards || 0,
-          redCards: p.stats.redCards || 0,
-          matchesPlayed: p.stats.matchesPlayed || 0,
-          cleanSheets: p.stats.cleanSheets || 0,
+          goals: p.stats.goals,
+          assists: p.stats.assists,
+          yellowCards: p.stats.yellowCards,
+          redCards: p.stats.redCards,
+          matchesPlayed: p.stats.matchesPlayed,
+          cleanSheets: p.stats.cleanSheets,
         }
       : NO_STATS,
     actif: p.actif,

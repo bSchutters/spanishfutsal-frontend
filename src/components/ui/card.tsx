@@ -2,12 +2,14 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+// La carte du site, celle de l'ancien BoxModule : bordure doublee sur le fond
+// sombre. Pas de flex ni d'espacement impose, chaque carte range son contenu.
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
       className={cn(
-        "text-white flex flex-col gap-6 py-6 shadow-sm rounded-xl bg-spanish-bg-dark p-4 border-2 border-spanish-bg-lighter",
+        "rounded-xl border-2 border-spanish-bg-lighter bg-spanish-bg-dark p-4 text-white",
         className
       )}
       {...props}

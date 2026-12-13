@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { NOM_DU_CLUB, NOM_DU_HUB } from "@/hub/club";
+
 /**
  * Le manifeste de l'application Hub, distinct de celui du site : son propre
  * nom, ses icones tirees du blason, et un perimetre limite a /hub. C'est lui
@@ -7,9 +9,9 @@ import { NextResponse } from "next/server";
  */
 export function GET() {
   const manifeste = {
-    name: "Hub UDA",
-    short_name: "Hub UDA",
-    description: "L'espace prive de l'UD Asturiana : calendrier, posts, idees.",
+    name: NOM_DU_HUB,
+    short_name: NOM_DU_HUB,
+    description: `L'espace prive de l'${NOM_DU_CLUB} : calendrier, posts, idees.`,
     id: "/hub",
     start_url: "/hub",
     scope: "/hub",

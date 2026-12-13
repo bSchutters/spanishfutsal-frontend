@@ -1,6 +1,7 @@
-import type { Access, CollectionConfig } from 'payload'
+import { Forbidden, type Access, type CollectionConfig } from 'payload'
 
-import { accesHub, estAdmin } from '@/hub/droits'
+import { accesHub, champAdmin, estAdmin } from '@/hub/droits'
+import { estAdressePush } from '@/hub/rappels/adresse-push'
 import { adminHub } from './partage'
 
 /** Chacun ne voit et ne gere que ses propres appareils. */
@@ -31,9 +32,12 @@ export const PushSubscriptions: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
-      ({ data, req, operation }) => {
+      async ({ data, req, operation }) => {
         if (operation === 'create' && req.user && !estAdmin(req.user)) {
           data.user = req.user.id
+          // Le meme plafond que dans le Hub, pour qui passerait par l'API.
+          const { totalDocs } = await req.payload.count({ collection: 'push-subscriptions', where: { user: { equals: req.user.id } }, req })
+          if (totalDocs >= 20) throw new Forbidden()
         }
         return data
       },
@@ -47,15 +51,26 @@ export const PushSubscriptions: CollectionConfig = {
       required: true,
       index: true,
       label: 'Utilisateur',
+      // Fixe a la creation : un membre ne passe pas son appareil au compte
+      // d'un autre pour recevoir ses notifications.
+      access: { update: champAdmin },
     },
-    { name: 'endpoint', type: 'text', required: true, unique: true, label: 'Adresse' },
+    {
+      name: 'endpoint',
+      type: 'text',
+      required: true,
+      unique: true,
+      label: 'Adresse',
+      maxLength: 2000,
+      validate: (valeur: unknown) => estAdressePush(valeur) || "Cette adresse n'est pas celle d'un service de notifications.",
+    },
     {
       name: 'keys',
       type: 'group',
       label: 'Cles',
       fields: [
-        { name: 'p256dh', type: 'text', required: true, label: 'p256dh' },
-        { name: 'auth', type: 'text', required: true, label: 'auth' },
+        { name: 'p256dh', type: 'text', required: true, label: 'p256dh', maxLength: 200 },
+        { name: 'auth', type: 'text', required: true, label: 'auth', maxLength: 100 },
       ],
     },
     { name: 'user_agent', type: 'text', label: 'Navigateur' },

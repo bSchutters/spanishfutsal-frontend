@@ -1,3 +1,4 @@
+import { jsonPourScript } from "@/lib/jsonPourScript";
 import { LOGO_URL, SITE_URL } from "@/lib/site";
 
 export default function SchemaMarkup() {
@@ -20,15 +21,23 @@ export default function SchemaMarkup() {
       "contactType": "customer service",
       "url": `${SITE_URL}/contact`
     },
+    // Les comptes du club : c'est ce que les moteurs rattachent a sa fiche.
+    // La LFFS est la ligue, pas un compte du club : elle n'a rien a faire ici.
     "sameAs": [
-      "https://www.lffs.eu"
-    ]
+      "https://instagram.com/asturiana_ud",
+      "https://www.youtube.com/@UDAsturiana"
+    ],
+    "memberOf": {
+      "@type": "SportsOrganization",
+      "name": "Ligue Francophone de Football en Salle",
+      "url": "https://www.lffs.eu"
+    }
   };
 
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+      dangerouslySetInnerHTML={{ __html: jsonPourScript(organizationSchema) }}
     />
   );
 }

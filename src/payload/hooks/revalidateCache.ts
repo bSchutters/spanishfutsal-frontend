@@ -3,9 +3,11 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 
 function revalidateTags(tags: string[]) {
   for (const tag of tags) {
-    // Next 16 exige un profil de duree de cache en second argument ; 'max'
-    // invalide l'entree completement, comme l'ancien appel a un argument.
-    revalidateTag(tag, 'max')
+    // Next 16 exige un second argument. `{ expire: 0 }` interdit de servir
+    // l'ancienne version : le premier visiteur apres une saisie de score
+    // attend la nouvelle. Avec 'max', il recevait encore l'ancienne pendant
+    // que la nouvelle se calculait en arriere-plan.
+    revalidateTag(tag, { expire: 0 })
   }
 }
 

@@ -8,6 +8,7 @@ import { chargerFeuilleStats, chargerFiche, postesDe, type FeuilleStats, type Jo
 import { nettoyerSelonPoste, schemaJoueur } from "@/hub/joueurs/fiche";
 import { schemaFeuilleStats, versTableauxMatch } from "@/hub/joueurs/schema";
 import { exigerModule } from "@/hub/session";
+import { messageDErreur as messageDe } from "@/hub/erreurs";
 import { getPayloadClient } from "@/lib/payload";
 
 z.config({ jitless: true });
@@ -22,31 +23,35 @@ z.config({ jitless: true });
 
 const premiereErreur = (erreur: z.core.$ZodError) => erreur.issues[0]?.message ?? "Vérifiez votre saisie.";
 
-function messageDe(erreur: unknown): string {
-  if (erreur && typeof erreur === "object" && "message" in erreur && typeof erreur.message === "string") {
-    return erreur.message;
-  }
-  return "L'enregistrement a échoué.";
-}
 
 const MATCH_INTROUVABLE = "Ce match n'est pas dans la saison en cours.";
+
+/** Reprise telle quelle par la feuille, qui propose alors de recharger. */
+const FEUILLE_MODIFIEE =
+  "Cette feuille a été modifiée par quelqu'un d'autre depuis son ouverture. Rechargez-la pour voir sa version avant d'enregistrer.";
 
 /** La feuille entiere d'un match : les lignes recues remplacent celles en base. */
 export async function enregistrerFeuilleStats(saisie: unknown): Promise<Resultat<FeuilleStats>> {
   await exigerModule("players", "edit");
   const lecture = schemaFeuilleStats.safeParse(saisie);
   if (!lecture.success) return { ok: false, erreur: premiereErreur(lecture.error) };
-  const { matchId, lignes } = lecture.data;
+  const { matchId, lignes, csc, forfait, empreinte } = lecture.data;
 
   const feuille = await chargerFeuilleStats(matchId);
   if (!feuille) return { ok: false, erreur: MATCH_INTROUVABLE };
+
+  // Quelqu'un d'autre a enregistre cette feuille depuis qu'elle a ete
+  // ouverte : ecrire par-dessus effacerait sa saisie sans prevenir.
+  if (empreinte !== undefined && empreinte !== feuille.empreinte) {
+    return { ok: false, erreur: FEUILLE_MODIFIEE };
+  }
 
   const payload = await getPayloadClient();
   try {
     await payload.update({
       collection: "matches",
       id: matchId,
-      data: versTableauxMatch(lignes, postesDe(feuille.joueurs)),
+      data: { ...versTableauxMatch(lignes, postesDe(feuille.joueurs)), own_goals: csc, forfait },
       depth: 0,
     });
   } catch (erreur) {

@@ -1,5 +1,6 @@
 import MatchsClient from "@/components/matchs/matchs-client";
-import { getMatchs } from "@/lib/getMatchs";
+import { getMatchs, matchsPublics } from "@/lib/getMatchs";
+import { getSeasons } from "@/lib/getSeasons";
 import { matchsMetadata } from "./metadata";
 
 // Export natif de Next, desormais possible : `MetadataHead` etait un
@@ -12,7 +13,14 @@ export const metadata = matchsMetadata;
  * cliente et prend ces donnees en point de depart.
  */
 export default async function Matchs() {
-  const matchs = await getMatchs();
+  const [tous, saisons] = await Promise.all([getMatchs(), getSeasons()]);
+  const matchs = matchsPublics(tous);
 
-  return <MatchsClient initialMatchs={matchs} />;
+  // Point de depart de l'horloge de la page (voir useMaintenant). Composant
+  // serveur, rendu une seule fois par generation : l'instant lu ici est le meme
+  // dans le HTML et dans ce que le navigateur reprend.
+  // eslint-disable-next-line react-hooks/purity
+  const genereLe = Date.now();
+
+  return <MatchsClient initialMatchs={matchs} saisons={saisons} genereLe={genereLe} />;
 }

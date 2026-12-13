@@ -61,8 +61,9 @@ export function EventCalendarToolbar({
         </div>
         <div className='min-w-0 truncate text-base sm:text-xl'>{controller.view?.title}</div>
       </div>
-      <Tabs value={controller.view?.type ?? availableViews[0]}>
-        <TabsList>
+      {/* Sur telephone, le choix de la vue prend sa ligne entiere au lieu de pendre a gauche. */}
+      <Tabs value={controller.view?.type ?? availableViews[0]} className='max-sm:w-full'>
+        <TabsList className='max-sm:w-full'>
           {availableViews.map((availableView) => (
             <TabsTrigger
               key={availableView}

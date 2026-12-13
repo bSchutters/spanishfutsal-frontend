@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 
 import CourbeAudience from "@/components/hub/direct/courbe-audience";
 import { EnTetePage, Panneau, Vide } from "@/components/hub/mise-en-page";
+import { Button } from "@/components/ui/button";
 import { formaterDate, formaterHeure } from "@/hub/dates";
 import {
   evolution,
@@ -55,8 +56,8 @@ function Chiffre({
         <p
           className={
             ecart >= 0
-              ? "mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-              : "mt-1 text-xs font-medium text-red-600 dark:text-red-400"
+              ? "mt-1 text-xs font-medium text-[color:var(--hub-positif)]"
+              : "mt-1 text-xs font-medium text-destructive"
           }
         >
           {ecart >= 0 ? "+" : ""}
@@ -151,15 +152,21 @@ export default async function PageDiffusion({
         titre={diffusion.affiche}
         description={quand}
         actions={
-          <Link
-            href="/hub/direct"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent/40"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Toutes les diffusions
-          </Link>
+          <Button asChild variant="hubSecondary" size="sm" className="text-xs">
+            <Link href="/hub/direct">
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              Toutes les diffusions
+            </Link>
+          </Button>
         }
       />
+
+      {/* Sur telephone l'en-tete de page ne montre que ses actions : sans ce
+          rappel, rien ne disait de quel match on lisait les chiffres. */}
+      <div className="md:hidden">
+        <p className="text-base font-semibold break-words">{diffusion.affiche}</p>
+        {quand ? <p className="mt-0.5 text-sm text-muted-foreground">{quand}</p> : null}
+      </div>
 
       <Panneau titre="L'essentiel">
         <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
@@ -168,7 +175,7 @@ export default async function PageDiffusion({
             libelle="En même temps"
             precision={
               typeof detail.minutePointe === "number"
-                ? `au plus fort, ${detail.minutePointe + 1}e minute`
+                ? `au plus fort, ${detail.minutePointe + 1}${detail.minutePointe === 0 ? "re" : "e"} minute`
                 : undefined
             }
             ecart={avant ? evolution(avant.pointe, diffusion.pointe) : null}
@@ -209,7 +216,7 @@ export default async function PageDiffusion({
         )}
       </Panneau>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panneau titre="Combien sont restés">
           <Paliers diffusion={diffusion} />
         </Panneau>

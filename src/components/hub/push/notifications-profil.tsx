@@ -15,6 +15,7 @@ import {
   retirerAbonnement,
 } from "@/hub/actions/notifications";
 import EncartInstallation from "./encart-installation";
+import { ReafficherTuto } from "./tuto-installation";
 import {
   abonnerAppareil,
   abonnerEtatPush,
@@ -102,6 +103,7 @@ export default function NotificationsProfil({
   return (
     <div className="flex flex-col divide-y divide-border">
       <EncartInstallation etat={etat} />
+      <ReafficherTuto />
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">

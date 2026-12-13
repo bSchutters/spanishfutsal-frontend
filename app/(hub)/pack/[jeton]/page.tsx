@@ -10,10 +10,11 @@ import { formaterDateSansAnnee, versChampDate } from "@/hub/dates";
 import { accesValide, COOKIE_ACCES_PACK, jetonBienForme } from "@/hub/pack/acces";
 import { dateLimitePassee } from "@/hub/pack/calculs";
 import { chargerPersonnesPack, chargerReglagesPack, listerArticles, montantACommander } from "@/hub/pack/donnees";
+import { NOM_DU_CLUB } from "@/hub/club";
 import { cn } from "@/lib/utils";
 
 // Le titre sans le suffixe du Hub : cette page est celle des joueurs.
-export const metadata: Metadata = { title: { absolute: "Pack UD Asturiana" } };
+export const metadata: Metadata = { title: { absolute: `Pack ${NOM_DU_CLUB}` } };
 export const dynamic = "force-dynamic";
 
 function Carte({ children }: { children: React.ReactNode }) {
@@ -77,7 +78,7 @@ export default async function PagePack({ params }: { params: Promise<{ jeton: st
         <div className="mx-auto flex w-full max-w-[90rem] items-center gap-4 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-7 sm:gap-6 sm:px-6 sm:py-10 lg:px-8">
           <Image src="/assets/images/svg/logo-asturiana.svg" alt="" width={80} height={80} priority className="size-14 shrink-0 sm:size-20" />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-[0.25em] text-spanish-accent-2 uppercase sm:text-xs">UD Asturiana × Joma</p>
+            <p className="text-[11px] font-semibold tracking-[0.25em] text-spanish-accent-2 uppercase sm:text-xs">{NOM_DU_CLUB} × Joma</p>
             <h1 className={cn(tanker.className, "mt-1 text-4xl leading-[0.95] uppercase sm:text-6xl")}>Le pack du club</h1>
             <p className="mt-2 text-sm text-muted-foreground sm:text-base">{sousTitre}</p>
           </div>

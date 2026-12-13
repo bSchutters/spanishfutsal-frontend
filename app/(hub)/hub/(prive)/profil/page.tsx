@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import BoutonDeconnexion from "@/components/hub/bouton-deconnexion";
-import { EnTetePage, Etiquette, Ligne, Panneau, Pastille } from "@/components/hub/mise-en-page";
+import { EnTetePage, Etiquette, Ligne, Panneau, Pastille, Rien } from "@/components/hub/mise-en-page";
 import MotDePasseProfil from "@/components/hub/mot-de-passe-profil";
 import NotificationsProfil from "@/components/hub/push/notifications-profil";
 import { estAdmin, idDe, modulesAccessibles, niveauModule } from "@/hub/droits";
@@ -66,7 +66,7 @@ export default async function PageProfil() {
 
       <Panneau titre="Modules" description="Lecture : consulter, voter, commenter. Édition : créer et modifier.">
         {modules.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">Aucun module ouvert.</p>
+          <Rien>Aucun module ouvert.</Rien>
         ) : (
           <ul className="divide-y divide-border">
             {modules.map((module) => {
@@ -84,7 +84,7 @@ export default async function PageProfil() {
 
       <Panneau titre="Flux" description="Les publics dont vous voyez les événements.">
         {flux.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">Aucun flux ouvert.</p>
+          <Rien>Aucun flux ouvert.</Rien>
         ) : (
           <ul className="divide-y divide-border">
             {flux.map((f) => (

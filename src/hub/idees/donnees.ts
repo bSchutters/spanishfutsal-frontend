@@ -6,6 +6,7 @@ import type { UtilisateurSession } from "@/hub/session";
 import { lexicalVersTexte } from "@/hub/texte";
 import { getPayloadClient } from "@/lib/payload";
 import type { StatutIdee } from "./schema";
+import { type DocBrut, premierDoc, unDoc } from "@/hub/source";
 
 /**
  * La lecture des idees, toujours avec les droits de la personne. Une carte
@@ -42,8 +43,6 @@ export type IdeeDetail = IdeeCarte & { commentaires: Commentaire[] };
 /** Un match du calendrier auquel rattacher une idee. */
 export type MatchChoix = { id: number; titre: string; debut: string };
 
-type Doc = Record<string, unknown> & { id: number | string };
-
 const ids = (relations: unknown): number[] =>
   Array.isArray(relations) ? relations.map((r) => Number(idDe(r as never))).filter((n) => !Number.isNaN(n)) : [];
 
@@ -68,7 +67,7 @@ const evenementLie = (relation: unknown): { id: number; titre: string } | null =
   return { id: Number(relation), titre: "" };
 };
 
-function carteDe(doc: Doc, utilisateurId: number, nbCommentaires: number): IdeeCarte {
+function carteDe(doc: DocBrut, utilisateurId: number, nbCommentaires: number): IdeeCarte {
   const votants = ids(doc.votes);
   const contre = ids(doc.votes_against);
   return {
@@ -133,7 +132,7 @@ export async function listerIdees(user: UtilisateurSession): Promise<IdeeCarte[]
     user,
     docs.map((d) => Number(d.id)),
   );
-  return docs.map((d) => carteDe(d as Doc, Number(user.id), commentaires.get(Number(d.id)) ?? 0));
+  return docs.map((d) => carteDe(unDoc(d), Number(user.id), commentaires.get(Number(d.id)) ?? 0));
 }
 
 /** Les nouvelles idees sur lesquelles la personne ne s'est pas encore prononcee. */
@@ -149,7 +148,7 @@ export async function compterIdeesAVoter(user: UtilisateurSession): Promise<numb
     user,
   });
   const moi = Number(user.id);
-  return docs.filter((d) => !ids((d as Doc).votes).includes(moi) && !ids((d as Doc).votes_against).includes(moi)).length;
+  return docs.filter((d) => !ids(unDoc(d).votes).includes(moi) && !ids(unDoc(d).votes_against).includes(moi)).length;
 }
 
 export async function chargerIdee(user: UtilisateurSession, id: number): Promise<IdeeDetail | null> {
@@ -162,7 +161,7 @@ export async function chargerIdee(user: UtilisateurSession, id: number): Promise
     overrideAccess: false,
     user,
   });
-  const doc = docs[0] as Doc | undefined;
+  const doc = premierDoc(docs);
   if (!doc) return null;
   const commentaires = await listerCommentaires(payload, user, "ideas", id);
   return { ...carteDe(doc, Number(user.id), commentaires.length), commentaires };

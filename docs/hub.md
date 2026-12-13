@@ -95,7 +95,7 @@ Module **Joueurs**, deux pages.
 
 **Effectif** : toute la collection Joueurs du site, en trois catégories, Gardiens, Joueurs, Staff, les inactifs estompés en fin de catégorie. Chaque ligne montre le numéro, la photo et le nom. Toucher une ligne ouvre la fiche : prénom, nom, poste, photo, date de naissance, numéro, capitaine, actif. Le numéro est celui du site et de la feuille de match, un seul et même numéro ; le staff n'en a pas. Le bouton **Ajouter** crée une fiche. Rien ne se supprime : décocher **Dans l'effectif actuel** sort la personne du site et de la feuille en gardant sa fiche et ses statistiques.
 
-**Stats** : les matchs de la saison active, en trois groupes. **À saisir** : le score est arrivé par l'import, la feuille est vide. **Saisie** : au moins une ligne. **À venir** : pas encore de score. Un match sans date n'apparaît pas tant que la LFFS ne l'a pas fixé. Ouvrir un match donne sa feuille : cocher qui a joué (un joueur coché sans rien compte un match joué), puis compter buts, assists, cartons et, pour le gardien, la clean sheet. Le bas de page compare les buts saisis au score du club et prévient d'un écart, sans empêcher d'enregistrer. Tout s'enregistre d'un coup. Les stats vont dans la collection Matchs, celle que la page Équipe du site lit : l'admin reste utilisable pour les mêmes données.
+**Stats** : les matchs de la saison active, en trois groupes. **À saisir** : le score est arrivé par l'import, la feuille est vide. **Saisie** : au moins une ligne. **À venir** : pas encore de score. Un match sans date n'apparaît pas tant que la LFFS ne l'a pas fixé. Ouvrir un match donne sa feuille : cocher qui a joué (un joueur coché sans rien compte un match joué), puis compter buts, assists, cartons et, pour le gardien, la clean sheet. Le bloc **Buts sans auteur** compte les buts contre son camp de l'adversaire, et la case **Match gagné par forfait** dit que les buts du score ne sont à personne. Le bas de page compare les buts saisis au score du club et prévient d'un écart, sans empêcher d'enregistrer. Tout s'enregistre d'un coup. Si quelqu'un d'autre a enregistré la même feuille entre-temps, l'enregistrement est refusé et propose de recharger. La saisie en cours est gardée dans le navigateur, par match : une page rechargée ou un onglet fermé la retrouvent. **Vider** se rattrape par le bouton Annuler de la notification. Les stats vont dans la collection Matchs, celle que la page Équipe du site lit : l'admin reste utilisable pour les mêmes données.
 
 ## Réglages du Hub
 
@@ -126,13 +126,20 @@ Trois appels à programmer dans le cron externe, avec l'en-tête `Authorization:
 
 Le journal des rappels envoyés est dans l'admin, collection **Journal des rappels**.
 
+Le même appel envoie deux rappels qui ne viennent pas du calendrier, une seule fois par match :
+
+- **Feuille de stats à saisir** : le lendemain du match, à l'heure du rappel du matin, si la feuille est vide ou incomplète. Sans score, la question se repose les deux matins suivants. Pour les comptes qui ont l'édition du module Joueurs.
+- **Le direct n'a pas démarré** : cinq minutes après le coup d'envoi d'un match diffusé, si la salle XbotGo est éteinte et qu'aucun retard n'est annoncé. Pour les comptes qui ont l'édition du module Direct.
+
+La page **Membres** montre, sous le tableau, le bloc **Tâches automatiques** : le dernier passage de chacun de ces trois appels, et un avertissement quand l'un d'eux a pris du retard (20 minutes pour les rappels, 26 heures pour les deux autres). Aucun cron Vercel n'est ajouté pour le Hub : ils sont payants au-delà d'un passage par jour.
+
 ## Base de données et migrations
 
 Une seule base pour le développement et la production. Le schéma passe par les migrations : `pnpm migrate:create nom` après un changement de collection, puis `pnpm migrate`. Le `pnpm build` de Vercel applique les migrations avant de construire. Voir `base-de-donnees.md`.
 
 ## Déploiement
 
-1. Fusionner `feat/hub` dans `feat/payload-migration`, la branche déployée.
+1. Ouvrir une pull request vers `feat/payload-migration`, la branche déployée, depuis une branche `fix/<sujet>` ou `feat/<sujet>`. Elle passe `.github/workflows/verifier.yml` (lint, types, tests), puis se fusionne avec un commit de fusion.
 2. Poser sur Vercel les variables VAPID et, si besoin, `HUB_BASE_URL`.
 3. Régler les trois appels du cron externe ci-dessus.
 4. Après le déploiement, lancer une fois `POST /api/hub/synchro-matchs` pour créer les événements des matchs de la saison, si ce n'est pas déjà fait.
@@ -144,3 +151,5 @@ Le mode développement est trop lourd pour un téléphone. Construire une copie 
 ## Tests
 
 `pnpm test` lance les tests unitaires du Hub (droits, dates, récurrence, flux iCal, synchronisation des matchs, posts générés, idées, rappels) puis les vérifications du direct. `pnpm test:site` contrôle le site construit, et vérifie en plus qu'aucune route fermée ne répond sans session.
+
+Sur GitHub, `verifier.yml` lance `pnpm lint`, la vérification des types et `pnpm test` à chaque pull request vers `feat/payload-migration`, et seulement là : pas sur les poussées, pas la nuit. Un nouveau commit annule le passage en cours. Compter deux à trois minutes par passage.

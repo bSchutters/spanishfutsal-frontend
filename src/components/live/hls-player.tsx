@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type Hls from "hls.js";
 
+import { Button } from "@/components/ui/button";
 import { usePleinEcranDeSecours } from "@/hooks/usePleinEcranDeSecours";
 import { useBattementAudience } from "@/hooks/useBattementAudience";
 import { useEcranAllume } from "@/hooks/useEcranAllume";
 import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/useLiveStore";
+import { PointDirect } from "./point-direct";
 import {
   Maximize,
   Minimize,
@@ -370,9 +372,11 @@ export default function HlsPlayer({ url }: { url: string }) {
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-spanish-bg-dark px-6 text-center">
           <p className="font-semibold">La diffusion s&apos;est interrompue.</p>
           {/* Reessayer plutot qu'un lien sortant : leur page reclame un mot de
-              passe, y envoyer un visiteur ne l'avancerait pas. */}
-          <button
+              passe, y envoyer un visiteur ne l'avancerait pas. Le bouton garde
+              ses 40 px de haut et son texte en 14 px. */}
+          <Button
             type="button"
+            variant="spanishGold"
             onClick={() => {
               // Le compteur repart de zero : le visiteur qui insiste a droit
               // aux memes trois reprises automatiques qu'au debut.
@@ -383,10 +387,10 @@ export default function HlsPlayer({ url }: { url: string }) {
               reveiller();
               setEssai((n) => n + 1);
             }}
-            className="rounded-md border-2 border-spanish-accent-2-dark bg-spanish-accent-2 px-4 py-2 text-sm font-bold uppercase text-spanish-bg-dark transition-colors duration-200 hover:bg-spanish-accent-2-dark"
+            className="h-10 text-sm"
           >
             Réessayer
-          </button>
+          </Button>
         </div>
       )}
 
@@ -395,7 +399,11 @@ export default function HlsPlayer({ url }: { url: string }) {
           faux puisque la lecture est en train de repartir. */}
       {(!pret || reprise) && !erreur && (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <span className="size-8 animate-spin rounded-full border-2 border-white/25 border-t-spanish-accent-2" />
+          <span
+            role="status"
+            aria-label="Chargement"
+            className="size-8 animate-spin rounded-full border-2 border-white/25 border-t-spanish-accent-2"
+          />
         </div>
       )}
 
@@ -474,10 +482,7 @@ export default function HlsPlayer({ url }: { url: string }) {
           onClick={revenirAuDirect}
           className="ms-auto flex shrink-0 cursor-pointer items-center gap-2 rounded-md bg-red-600 px-2 py-0.5 text-[0.65rem] font-bold uppercase italic text-white sm:px-2.5 sm:py-1 sm:text-xs transition-[scale,background-color] duration-200 ease-[var(--ease-out-strong)] hover:bg-red-700 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <span className="relative flex size-2 items-center justify-center">
-            <span className="absolute size-2 rounded-full bg-white" />
-            <span className="absolute size-2 animate-ping rounded-full bg-white" />
-          </span>
+          <PointDirect />
           en direct
         </button>
 

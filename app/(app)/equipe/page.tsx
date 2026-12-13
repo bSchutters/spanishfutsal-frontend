@@ -35,8 +35,12 @@ export default async function Equipe() {
   return (
     <>
       <JsonLd data={teamSchema} />
-      <div className="my-30 container mx-auto flex flex-col gap-8 md:px-0 px-6">
+      <div className="my-30 container mx-auto flex flex-col gap-8 px-6">
         <h1 className="text-4xl font-marjorie italic font-bold">Nos joueurs</h1>
+        {/* Sans joueur actif, le titre n'est pas suivi de rien. */}
+        {players.some((player) => player.actif === true && surLaFeuille(player.poste)) ? null : (
+          <p className="text-white/70">L&apos;effectif sera présenté ici.</p>
+        )}
         <div className="grid 2xl:grid-cols-5 xl:grid-cols-4 md:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-4 ">
           {players
             .filter((player) => player.actif === true && surLaFeuille(player.poste))
@@ -73,7 +77,7 @@ export default async function Equipe() {
             <h2 className="text-4xl font-marjorie italic font-bold">
               Nos anciens joueurs
             </h2>
-            <div className="grid 2xl:grid-cols-5 xl:grid-cols-4 md:grid-cols-3 grid-cols-2 gap-4 ">
+            <div className="grid 2xl:grid-cols-5 xl:grid-cols-4 md:grid-cols-3 min-[480px]:grid-cols-2 grid-cols-1 gap-4 ">
               {players
                 .filter((player) => player.actif === false && surLaFeuille(player.poste))
                 .sort((a, b) => {

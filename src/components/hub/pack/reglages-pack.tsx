@@ -6,15 +6,17 @@ import { toast } from "sonner";
 
 import BoutonCopier from "@/components/hub/bouton-copier";
 import { Panneau } from "@/components/hub/mise-en-page";
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -95,6 +97,10 @@ export default function ReglagesPackForm({ reglages, baseUrl }: { reglages: Regl
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
               autoComplete="off"
+              // iOS mettait une majuscule a la premiere lettre : le mot de
+              // passe enregistre n'etait plus celui donne aux joueurs.
+              autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               className="h-10"
             />
@@ -129,6 +135,8 @@ export default function ReglagesPackForm({ reglages, baseUrl }: { reglages: Regl
               onChange={(e) => setIban(e.target.value)}
               placeholder="BE00 0000 0000 0000"
               autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
               spellCheck={false}
               className="h-10 font-mono"
             />
@@ -177,24 +185,30 @@ export default function ReglagesPackForm({ reglages, baseUrl }: { reglages: Regl
         </div>
       </div>
 
-      <Dialog open={confirmation} onOpenChange={setConfirmation}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Créer un nouveau lien ?</DialogTitle>
-            <DialogDescription>
+      <AlertDialog open={confirmation} onOpenChange={setConfirmation}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Créer un nouveau lien ?</AlertDialogTitle>
+            <AlertDialogDescription>
               L&apos;ancien lien et son QR code cesseront aussitôt de fonctionner : il faudra repartager le nouveau.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="hubSecondary" onClick={() => setConfirmation(false)}>
-              Garder l&apos;ancien
-            </Button>
-            <Button type="button" variant="hub" disabled={enCours} onClick={regenerer}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="hubSecondary">Garder l&apos;ancien</AlertDialogCancel>
+            <AlertDialogAction
+              variant="hub"
+              disabled={enCours}
+              onClick={(e) => {
+                // La fenetre se ferme une fois le lien change, pas au clic.
+                e.preventDefault();
+                regenerer();
+              }}
+            >
               Créer le nouveau lien
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Panneau>
   );
 }

@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import BoutonDeconnexion from "@/components/hub/bouton-deconnexion";
 import { aAccesHub } from "@/hub/droits";
 import { lireSession, nomAffiche } from "@/hub/session";
+import { NOM_DU_CLUB, NOM_DU_HUB } from "@/hub/club";
+
 import FormulaireConnexion from "./formulaire";
 
 export const metadata: Metadata = { title: "Connexion" };
@@ -32,7 +34,7 @@ export default async function PageConnexion() {
               priority
             />
             <div className="leading-tight">
-              <p className="text-base font-semibold">Hub UDA</p>
+              <p className="text-base font-semibold">{NOM_DU_HUB}</p>
               <p className="text-xs text-muted-foreground">Espace privé du club</p>
             </div>
           </div>
@@ -52,7 +54,7 @@ export default async function PageConnexion() {
           )}
         </div>
       </div>
-      <p className="pb-6 text-center text-xs text-muted-foreground">UD Asturiana</p>
+      <p className="pb-6 text-center text-xs text-muted-foreground">{NOM_DU_CLUB}</p>
     </main>
   );
 }
