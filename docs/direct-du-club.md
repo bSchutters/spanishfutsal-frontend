@@ -110,6 +110,14 @@ donc pas reposer dessus seul. La parade qui marche sans elle reste la plus
 simple : l'operateur regarde le flux et non le terrain, et clique quand il voit
 l'action a l'ecran.
 
+## Le son
+
+Le lecteur du club demarre avec le son : le clic sur « Regarder » l'autorise dans
+la plupart des navigateurs. Quand le navigateur refuse, la lecture part en muet et
+le bouton « Activer le son » s'affiche. La « part de son active » du rapport compte
+donc aussi ceux qui n'ont rien eu a toucher : elle ne se compare pas aux soirees
+d'avant.
+
 ## Les pauses et les coupures
 
 La camera du club ne se coupe jamais, mi-temps comprise. Il reste deux facons de

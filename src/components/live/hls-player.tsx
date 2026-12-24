@@ -104,7 +104,10 @@ export default function HlsPlayer({ url }: { url: string }) {
 
   const [pret, setPret] = useState(false);
   const [enLecture, setEnLecture] = useState(true);
-  const [muet, setMuet] = useState(true);
+  // Le clic sur « Regarder » autorise le son dans la plupart des navigateurs. La
+  // ou il est refuse, la lecture part en muet et le bouton « Activer le son »
+  // apparait (voir lancerOuCouperLeSon).
+  const [muet, setMuet] = useState(false);
   const [volume, setVolume] = useState(100);
   // Le navigateur ne sait pas lire ce flux : rien a reprendre.
   const [erreur, setErreur] = useState(false);
@@ -316,6 +319,9 @@ export default function HlsPlayer({ url }: { url: string }) {
     const surLecture = () => {
       const depuis = pauseDepuis.current;
       pauseVoulue.current = false;
+      // L'evenement ne part que si le navigateur a accepte la lecture : le match
+      // s'entend donc vraiment.
+      if (!element.muted) setSonActive(true);
       pauseDepuis.current = null;
       bougeA = Date.now();
       if (depuis !== null && Date.now() - depuis > PAUSE_LONGUE_MS) {
@@ -506,7 +512,6 @@ export default function HlsPlayer({ url }: { url: string }) {
       <video
         ref={video}
         autoPlay
-        muted
         playsInline
         onPlay={() => setEnLecture(true)}
         onPause={() => setEnLecture(false)}
