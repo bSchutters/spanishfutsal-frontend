@@ -29,24 +29,42 @@ type Stat =
   | "points";
 
 /**
- * Les colonnes, dans l'ordre du tableau. Un telephone n'a pas la place pour
- * les huit : il garde les matchs joues, la difference et les points, et le
- * detail passe sous le nom de l'equipe.
+ * Les colonnes, dans l'ordre du tableau. Sur telephone tout tient sur une
+ * ligne : les buts pour et contre se partagent une colonne (« 70-43 »), et
+ * chaque largeur est comptee au plus juste pour laisser la place au nom. Sous
+ * 350 px, cette colonne de buts disparait, la difference reste.
  */
-const DETAIL = "hidden md:table-cell";
-const COLONNES: { stat: Stat; abrege: string; nom: string; affichage?: string }[] =
-  [
-    { stat: "played", abrege: "J", nom: "Matchs joués", affichage: "max-md:w-7" },
-    { stat: "wins", abrege: "G", nom: "Gagnés", affichage: DETAIL },
-    { stat: "draws", abrege: "E", nom: "Égalités", affichage: DETAIL },
-    { stat: "losses", abrege: "P", nom: "Perdus", affichage: DETAIL },
-    { stat: "goalsFor", abrege: "BP", nom: "Buts pour", affichage: DETAIL },
-    { stat: "goalsAgainst", abrege: "BC", nom: "Buts contre", affichage: DETAIL },
-    { stat: "goalDifference", abrege: "+/-", nom: "Différence de buts" },
-    { stat: "points", abrege: "PTS", nom: "Points", affichage: "max-md:font-bold" },
-  ];
+const COLONNES: {
+  id: Stat | "goals";
+  abrege: string;
+  nom: string;
+  affichage: string;
+}[] = [
+  { id: "played", abrege: "J", nom: "Matchs joués", affichage: "w-[22px] max-[374px]:w-5" },
+  { id: "wins", abrege: "G", nom: "Gagnés", affichage: "w-[22px] max-[374px]:w-5" },
+  { id: "draws", abrege: "E", nom: "Égalités", affichage: "w-[18px]" },
+  { id: "losses", abrege: "P", nom: "Perdus", affichage: "w-[20px]" },
+  {
+    id: "goals",
+    abrege: "Buts",
+    nom: "Buts pour et contre",
+    affichage: "w-[48px] whitespace-nowrap max-[374px]:w-[42px] max-[349px]:hidden md:hidden",
+  },
+  { id: "goalsFor", abrege: "BP", nom: "Buts pour", affichage: "hidden md:table-cell" },
+  { id: "goalsAgainst", abrege: "BC", nom: "Buts contre", affichage: "hidden md:table-cell" },
+  { id: "goalDifference", abrege: "+/-", nom: "Différence de buts", affichage: "w-[34px]" },
+  { id: "points", abrege: "PTS", nom: "Points", affichage: "w-[32px] max-md:font-bold" },
+];
 
-const CELLULE = "w-10 px-0.5 py-2 text-center tabular-nums md:w-14 md:px-2";
+const CELLULE = "py-2 text-center tabular-nums md:w-14 md:px-2";
+
+/** Ce qu'une colonne affiche pour une equipe. */
+function valeur(team: Ranking, id: Stat | "goals") {
+  if (id === "goals") return `${team.goalsFor}-${team.goalsAgainst}`;
+  if (id === "goalDifference" && team.goalDifference > 0)
+    return `+${team.goalDifference}`;
+  return team[id];
+}
 
 /**
  * Le fond dore de notre ligne, peint d'un seul tenant.
@@ -153,7 +171,8 @@ export default function ClassementClient({
             saisons={saisons}
           />
         </div>
-        <Card className="h-full max-md:p-2">
+        {/* Sur telephone, la carte va presque d'un bord a l'autre. */}
+        <Card className="h-full max-md:-mx-4 max-md:p-1.5">
           {rankings.length === 0 ? (
             // Les marges, la typo et le retour a la ligne d'avant : Empty
             // pose des marges plus larges, un titre plus petit et des
@@ -178,19 +197,19 @@ export default function ClassementClient({
               {/* Bordures separees : en mode fusionne, le trait d'une ligne
                   ne suit pas la cellule collee et disparait sous elle des
                   que le tableau defile. Voir TRAIT. */}
-              <table className="isolate w-full border-separate border-spacing-0 text-sm max-md:table-fixed xl:text-base">
+              <table className="isolate w-full border-separate border-spacing-0 text-[13px] max-md:table-fixed max-[374px]:text-xs md:text-sm xl:text-base">
                 <caption className="sr-only">Classement du championnat</caption>
                 <thead>
-                  <tr className="font-bold uppercase text-white/70">
+                  <tr className="font-bold uppercase text-white/70 max-md:text-[11px]">
                     <th
                       scope="col"
-                      className="sticky left-0 z-10 bg-spanish-bg-dark p-2 text-left"
+                      className="sticky left-0 z-10 bg-spanish-bg-dark p-2 text-left max-md:px-1"
                     >
                       équipes
                     </th>
                     {COLONNES.map((colonne) => (
                       <th
-                        key={colonne.stat}
+                        key={colonne.id}
                         scope="col"
                         className={cn(CELLULE, colonne.affichage)}
                       >
@@ -223,20 +242,20 @@ export default function ClassementClient({
                         // qui defile dessous. Le dore de notre ligne est
                         // melange au fond au lieu d'etre pose en transparence.
                         className={cn(
-                          "sticky left-0 z-10 p-2 text-left font-[inherit] max-[359px]:px-1",
+                          "sticky left-0 z-10 p-2 text-left font-[inherit] max-md:px-1",
                           !derniere && "border-b-2 border-white",
                           team.isClub ? "bg-[color-mix(in_srgb,var(--spanish-accent-2-light)_10%,var(--spanish-bg-dark))]" : "bg-inherit",
                         )}
                       >
-                        <div className="flex items-center gap-2 md:gap-4">
+                        <div className="flex items-center gap-1.5 md:gap-4">
                           {/* Sur telephone, l'evolution se range sous la
                               position pour laisser la largeur au nom. */}
                           <div className="flex shrink-0 flex-col-reverse items-center md:flex-row md:gap-4">
-                            <span className="flex h-4 w-4 shrink-0 items-center justify-center text-white">
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center text-white max-md:h-3 max-md:has-[>[data-stable]]:hidden">
                               {isArchived ||
                               !team.positionChange ||
                               team.positionChange === "no_change" ? (
-                                <span aria-hidden="true">-</span>
+                                <span aria-hidden="true" data-stable>-</span>
                               ) : team.positionChange === "up" ? (
                                 <ChevronUp
                                   aria-label="En hausse"
@@ -261,47 +280,29 @@ export default function ClassementClient({
                             height={0}
                             // Largeur reelle de l'emplacement (logo dans le tableau), et non celle de la fenetre.
                             sizes="32px"
-                            className="h-8 w-8 shrink-0 object-contain max-[359px]:w-6"
+                            className="h-6 w-6 shrink-0 object-contain max-[374px]:w-5 md:h-8 md:w-8"
                           />
                           {/* Le nom passe a la ligne au lieu d'etre coupe :
                               tronquees, deux equipes du meme club devenaient
                               impossibles a distinguer. */}
-                          <div className="min-w-0">
-                            <span className="block leading-tight text-balance wrap-anywhere max-[359px]:text-xs">
-                              {team.teamName}
-                            </span>
-                            <span className="mt-1 block text-xs font-normal normal-case tabular-nums text-white/70 md:hidden">
-                              <span aria-hidden="true">
-                                {team.wins}G {team.draws}E {team.losses}P ·{" "}
-                                <span className="whitespace-nowrap">
-                                  {team.goalsFor}-{team.goalsAgainst}
-                                </span>
-                              </span>
-                              <span className="sr-only">
-                                {team.wins} gagnés, {team.draws} égalités,{" "}
-                                {team.losses} perdus, {team.goalsFor} buts pour,{" "}
-                                {team.goalsAgainst} buts contre
-                              </span>
-                            </span>
-                          </div>
+                          <span className="min-w-0 leading-tight text-balance wrap-anywhere max-md:text-xs">
+                            {team.teamName}
+                          </span>
                         </div>
                       </th>
                       {COLONNES.map((colonne) => (
                         <td
-                          key={colonne.stat}
+                          key={colonne.id}
                           className={cn(
                             CELLULE,
                             colonne.affichage,
-                            !derniere && colonne.stat === "points" && TRAIT,
+                            !derniere && colonne.id === "points" && TRAIT,
                             team.isClub &&
-                              colonne.stat === "points" &&
+                              colonne.id === "points" &&
                               BANDE_CLUB,
                           )}
                         >
-                          {colonne.stat === "goalDifference" &&
-                          team.goalDifference > 0
-                            ? `+${team.goalDifference}`
-                            : team[colonne.stat]}
+                          {valeur(team, colonne.id)}
                         </td>
                       ))}
                     </tr>
