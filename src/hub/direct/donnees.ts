@@ -1,4 +1,9 @@
+import type { Trace } from "@/lib/audienceCalculs";
+import { autourDuMatch, coupDEnvoi } from "@/lib/fenetreDuMatch";
+import { getMatchs } from "@/lib/getMatchs";
 import { getPayloadClient } from "@/lib/payload";
+import { mesurerLaFidelite, type Fidelite, type Parcours } from "./analyses";
+import type { Moment } from "./moments";
 import type { DetailDiffusion, Diffusion } from "./schema";
 
 export { evolution, precedente } from "./schema";
@@ -71,4 +76,76 @@ export async function listerLesDiffusions(combien = 200): Promise<Diffusion[]> {
   });
 
   return (docs as unknown as FicheBrute[]).map(convertir);
+}
+
+/**
+ * Ce qu'il faut pour analyser une diffusion au-dela de son rapport. Dans la meme
+ * fenetre que lui : les essais de l'apres-midi n'y comptent pas.
+ */
+export async function lireLaSoiree(matchId: number) {
+  const payload = await getPayloadClient();
+  const commun = {
+    where: { match: { equals: matchId } },
+    pagination: false,
+    limit: 5000,
+    depth: 0,
+    overrideAccess: true,
+  } as const;
+
+  const [traces, parcours, moments, match] = await Promise.all([
+    payload.find({ collection: "live-audience", ...commun }),
+    payload.find({ collection: "live-parcours", ...commun }),
+    listerLesMoments(matchId),
+    payload.findByID({ collection: "matches", id: matchId, depth: 0, disableErrors: true, overrideAccess: true }),
+  ]);
+
+  const debut = match?.date && match.time ? coupDEnvoi(match.date, match.time) : NaN;
+
+  return {
+    traces: (traces.docs as unknown as Trace[]).filter((t) => autourDuMatch(debut, t.debut)),
+    parcours: (parcours.docs as unknown as (Parcours & { vu_le: string })[]).filter((p) =>
+      autourDuMatch(debut, p.vu_le),
+    ),
+    moments,
+    coupDEnvoi: Number.isNaN(debut) ? null : new Date(debut).toISOString(),
+  };
+}
+
+/** Les moments notes pour un match, dans l'ordre. */
+export async function listerLesMoments(matchId: number): Promise<Moment[]> {
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({
+    collection: "live-moments",
+    where: { match: { equals: matchId } },
+    sort: "instant",
+    pagination: false,
+    limit: 200,
+    depth: 0,
+    overrideAccess: true,
+  });
+
+  return docs.map(({ id, genre, instant }) => ({ id, genre, instant }) as Moment);
+}
+
+/** La fidelite de ceux qu'un numero permet de reconnaitre, sur ces diffusions. */
+export async function lireLaFidelite(diffusions: Diffusion[]): Promise<Fidelite> {
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({
+    collection: "live-audience",
+    where: { durable: { exists: true } },
+    select: { durable: true, match: true, debut: true },
+    pagination: false,
+    limit: 50_000,
+    depth: 0,
+    overrideAccess: true,
+  });
+
+  const envois = new Map((await getMatchs()).map((m) => [m.id, coupDEnvoi(m.date ?? "", m.time ?? "")]));
+  const presences = (docs as unknown as { durable: string; match: number; debut: string }[])
+    .filter(({ match, debut }) => autourDuMatch(envois.get(match) ?? NaN, debut))
+    .map(({ durable, match }) => ({ durable, matchId: match }));
+
+  // La liste arrive de la plus recente a la plus ancienne.
+  const ordre = diffusions.flatMap((d) => (d.matchId === null ? [] : [d.matchId])).reverse();
+  return mesurerLaFidelite(presences, ordre);
 }

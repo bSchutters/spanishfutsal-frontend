@@ -238,12 +238,19 @@ Un onglet passe a l'arriere-plan continue de compter : le son continue, et
 ecouter le match en travaillant, c'est le regarder. Passe cinq minutes sans
 revenir, en revanche, c'est un onglet oublie et il cesse de compter.
 
+Le comptage commence a la premiere image et non a l'ouverture du lecteur. Une
+image figee, un flux en panne ou un telephone qui refuse la lecture automatique
+ne comptent pas : le lecteur verifie que l'image a avance avant chaque signe.
+
 Le nombre s'affiche des le premier spectateur. Seul zero reste tu.
 
 Rien de personnel n'est conserve : l'identifiant du visiteur est tire au hasard
 par son navigateur, vit le temps de l'onglet, et n'est relie a aucun compte, a
 aucune adresse IP et a aucun cookie. Deux visites de la meme personne sont deux
-inconnus. C'est suffisant pour compter une audience, et cela evite d'avoir a
+inconnus, sauf si elle a accepte le bandeau de mesure : ses onglets sont alors
+reunis et elle ne compte qu'une fois. Le nombre de spectateurs differents reste
+donc un maximum, gonfle par ceux qui rouvrent le site sans avoir accepte.
+C'est suffisant pour compter une audience, et cela evite d'avoir a
 demander un consentement pour la regarder.
 
 A la fin de la diffusion, un rapport est ecrit dans **Rapports de diffusion**. Il
@@ -263,6 +270,16 @@ familles, coupures subies par personne, courbe des presents et courbe des
 arrivees minute par minute. Et, pour ceux qui ont ferme le bandeau de mesure,
 combien avaient deja regarde une diffusion precedente.
 
+La courbe donne, pour chaque minute, le plus grand nombre atteint pendant cette
+minute : son sommet est toujours la pointe annoncee. « Jusqu'au bout » se mesure
+au dernier moment ou il restait un quart de la pointe, pour qu'une personne qui
+rouvre le lecteur apres le coup de sifflet ne fausse pas le compte.
+
+Une coupure est une attente de plus d'une seconde, alors que l'image avait deja
+demarre. Avant le 24 decembre 2026, le premier chargement et chaque retour de
+pause comptaient aussi : les coupures des rapports plus anciens sont gonflees et
+ne se comparent pas aux nouvelles.
+
 Les chiffres sont calcules par personne et non par presence : quelqu'un qui met
 en pause et revient reste un spectateur, et sa duree est la somme de ce qu'il a
 regarde. Les cas s'executent par `pnpm test:audience`.
@@ -270,6 +287,51 @@ regarde. Les cas s'executent par `pnpm test:audience`.
 Cette fin est constatee par le dernier visiteur encore present. Si tout le monde
 ferme son onglet au coup de sifflet, personne ne la constate : le rattrapage
 quotidien (`/api/live-catchup`, a 9h) sert alors de filet.
+
+Une camera eteinte a la mi-temps ressemble a une fin de match. Le rapport peut
+donc s'ecrire trop tot : il est refait tant que des spectateurs ont regarde
+apres le dernier signe qu'il connait, pendant la fenetre puis par le rattrapage
+du matin, qui remonte sur trois jours. C'est arrive le 18 decembre 2026, ou le
+rapport s'est ecrit a la quarante-cinquieme minute.
+
+Depuis que le direct demarre avec le son (PR 51), la part de « son active » ne se
+compare plus a celle des soirees precedentes.
+
+### Reconnaitre quelqu'un d'un match a l'autre
+
+Le bandeau informe, sans demander : un numero tire au hasard est cree a la
+premiere visite, sauf refus sur /confidentialite. Il est garde deux fois : dans le navigateur, et dans un cookie pose par le serveur
+(`/api/mesure`). Le second est la raison pour laquelle ca marche : Safari efface
+au bout de sept jours sans visite ce qu'un script a ecrit, et la plupart des
+matchs sont plus espaces que cela.
+
+Limites qui restent : un telephone et un ordinateur sont deux personnes, le
+navigateur d'Instagram et Safari aussi, et la navigation privee oublie tout.
+
+### Le parcours jusqu'au direct
+
+La collection `live-parcours` garde une fiche par onglet et par match : bandeau
+vu, chaque clic sur Regarder et l'image qui a suivi ou non, temps de coupure,
+retard du lecteur sur le bord du flux. Ce retard ne comprend pas celui de la
+camera et du diffuseur, que rien ne permet de mesurer.
+
+Le systeme, le navigateur, le type de connexion, la ville et le lien suivi sont
+notes pour tous, par grandes familles : un refus ne retire que le numero qui
+relie deux visites, donc la fidelite, pas ces repartitions. La ville vient de l'en-tete
+`x-vercel-ip-city` ; l'adresse IP n'est pas enregistree dans la fiche. Le lien est le mot place
+apres `?de=` dans les adresses partagees (`/?de=story`) : le Hub en propose, tout
+autre mot marche aussi.
+
+### Les moments du match
+
+Buts, mi-temps, reprise et fin se notent dans le Hub, module Direct, d'un geste
+pendant le match ou avec une heure apres coup (`live-moments`). Ils se posent sur
+la courbe. La mi-temps et la reprise ensemble donnent ceux qui sont revenus, ceux
+qui sont partis, et ceux qui ont clique sans jamais revoir l'image.
+
+Ces lectures se calculent a l'ouverture de la page, dans
+`src/hub/direct/analyses.ts` : corriger une heure corrige tout de suite le
+resultat.
 
 ## Le quota YouTube
 

@@ -19,6 +19,7 @@ export type Provenance =
   | "interne";
 
 const CLE = "uda-provenance";
+const CLE_CAMPAGNE = "uda-campagne";
 
 const FAMILLES: [RegExp, Provenance][] = [
   [/(^|\.)(facebook\.com|fb\.com|fb\.me|m\.facebook\.com)$/, "facebook"],
@@ -29,26 +30,76 @@ const FAMILLES: [RegExp, Provenance][] = [
   ],
 ];
 
-function lire(): Provenance {
+/**
+ * Les navigateurs integres aux applications se nomment eux-memes. Ils arrivent
+ * souvent sans referent : sans ce second indice, un clic depuis une story
+ * Instagram passait pour un lien direct.
+ */
+function applicationDe(navigateur: string): Provenance | null {
+  if (/\bInstagram\b/.test(navigateur)) return "instagram";
+  if (/\bFB(AN|AV|_IAB)\b/.test(navigateur)) return "facebook";
+  return null;
+}
+
+/** La famille d'une visite, d'apres son referent puis son navigateur. */
+export function familleDeProvenance(
+  referent: string,
+  hoteDuSite: string,
+  navigateur: string,
+): Provenance {
   try {
-    const referent = document.referrer;
-    if (!referent) return "direct";
+    if (!referent) return applicationDe(navigateur) ?? "direct";
 
     const hote = new URL(referent).hostname.toLowerCase();
-    if (hote === location.hostname) return "interne";
+    if (hote === hoteDuSite) return "interne";
 
     for (const [motif, famille] of FAMILLES) {
       if (motif.test(hote)) return famille;
     }
 
-    return "autre";
+    return applicationDe(navigateur) ?? "autre";
   } catch {
     return "direct";
   }
 }
 
+const lire = (): Provenance =>
+  familleDeProvenance(
+    document.referrer,
+    location.hostname,
+    navigator.userAgent,
+  );
+
+/**
+ * Le lien precis qui a amene la visite : `?de=story`, ou l'etiquette
+ * `utm_campaign` d'une publication. Un mot choisi par le club, jamais une
+ * adresse.
+ */
+export function campagneDe(recherche: string): string | null {
+  const parametres = new URLSearchParams(recherche);
+  const brute = parametres.get("de") ?? parametres.get("utm_campaign") ?? "";
+  const propre = brute.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return propre || null;
+}
+
+export function campagne(): string | null {
+  try {
+    return sessionStorage.getItem(CLE_CAMPAGNE);
+  } catch {
+    return null;
+  }
+}
+
 /** A appeler une fois par page, le plus tot possible. */
 export function noterLaProvenance(): void {
+  try {
+    // Le dernier lien suivi l'emporte : c'est lui qui a amene la personne.
+    const lien = campagneDe(location.search);
+    if (lien) sessionStorage.setItem(CLE_CAMPAGNE, lien);
+  } catch {
+    // Stockage refuse : la visite n'aura pas de lien connu.
+  }
+
   try {
     if (sessionStorage.getItem(CLE)) return;
 

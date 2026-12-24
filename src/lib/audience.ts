@@ -1,4 +1,5 @@
 import {
+  compterLesPersonnes,
   identitesDurables,
   resumer,
   type Rapport,
@@ -69,8 +70,9 @@ export type Mesures = {
  * attendre l'expiration de la presence, pres de deux minutes pendant lesquelles
  * le compteur garde quelqu'un qui est deja parti.
  *
- * La fin de la presence n'est pas touchee : elle dit ce qui a ete regarde, le
- * depart dit seulement que la place est libre.
+ * Il date aussi la fin de la presence, a la seconde. Seulement si le dernier
+ * signe est encore frais : fermer un onglet oublie depuis une heure ne dit pas
+ * que le match a ete regarde pendant cette heure.
  */
 export async function enregistrerDepart(
   matchId: number,
@@ -88,13 +90,15 @@ export async function enregistrerDepart(
     depth: 0,
   });
 
-  const trace = docs[0] as { id: number | string } | undefined;
+  const trace = docs[0] as { id: number | string; fin: string } | undefined;
   if (!trace) return;
+
+  const frais = Date.parse(trace.fin) > Date.now() - PRESENCE_MS;
 
   await payload.update({
     collection: "live-audience",
     id: trace.id,
-    data: { parti: true },
+    data: { parti: true, ...(frais ? { fin: new Date().toISOString() } : {}) },
   });
 }
 
@@ -216,9 +220,7 @@ export async function compterLesSpectateurs(matchId: number): Promise<number> {
       depth: 0,
     });
 
-    return new Set(
-      docs.map((trace) => (trace as unknown as { visiteur: string }).visiteur),
-    ).size;
+    return compterLesPersonnes(docs as unknown as Trace[]);
   } catch (error) {
     // Le bandeau se passe tres bien d'un compteur ; il ne se passe pas d'exister.
     console.error("Comptage des spectateurs indisponible :", error);
@@ -262,6 +264,32 @@ async function fenetreDeLaRencontre(matchId: number) {
   }
 }
 
+/**
+ * Quelqu'un a-t-il regarde apres cet instant, dans la fenetre de la rencontre ?
+ *
+ * C'est ce qui dit qu'un rapport deja ecrit est depasse : la camera eteinte a
+ * la mi-temps ressemble a une fin de match, et la seconde periode manquait
+ * alors au rapport.
+ */
+export async function vuDepuis(
+  matchId: number,
+  instant: string,
+): Promise<boolean> {
+  const payload = await getPayloadClient();
+
+  const { totalDocs } = await payload.count({
+    collection: "live-audience",
+    where: {
+      and: [
+        await fenetreDeLaRencontre(matchId),
+        { fin: { greater_than: instant } },
+      ],
+    },
+  });
+
+  return totalDocs > 0;
+}
+
 /** Les chiffres d'une diffusion, lus en base puis resumes. */
 export async function calculerLeRapport(
   matchId: number,
@@ -288,8 +316,7 @@ export async function calculerLeRapport(
 /**
  * Combien de ces spectateurs avaient deja regarde une diffusion precedente.
  *
- * Ne concerne que ceux qui ont ferme le bandeau de mesure : les autres sont
- * comptes mais pas reconnus, et c'est le fonctionnement voulu. Rend null quand
+ * Ceux qui ont refuse d'etre reconnus sont comptes sans l'etre. Rend null quand
  * personne n'est reconnaissable, pour ne pas annoncer zero fidele la ou la
  * question n'a simplement pas de reponse.
  */

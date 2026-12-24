@@ -20,6 +20,8 @@ import { Venues } from '@/payload/collections/Venues'
 import { Teams } from '@/payload/collections/Teams'
 import { Sponsors } from '@/payload/collections/Sponsors'
 import { LiveAudience } from '@/payload/collections/LiveAudience'
+import { LiveMoments } from '@/payload/collections/LiveMoments'
+import { LiveParcours } from '@/payload/collections/LiveParcours'
 import { LiveReports } from '@/payload/collections/LiveReports'
 import { Comments } from '@/payload/collections/hub/Comments'
 import { Events } from '@/payload/collections/hub/Events'
@@ -78,6 +80,8 @@ export default buildConfig({
     Teams,
     Sponsors,
     LiveAudience,
+    LiveParcours,
+    LiveMoments,
     LiveReports,
     // Le Hub, l'espace prive du club.
     Feeds,

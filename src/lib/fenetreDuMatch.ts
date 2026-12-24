@@ -38,6 +38,13 @@ export function coupDEnvoi(date: string, time: string): number {
   return instantDansLeFuseau(Number(jour[1]), Number(jour[2]), Number(jour[3]), Number(heure[1]), Number(heure[2]));
 }
 
+/** Cet instant tombe-t-il dans la fenetre ? Un coup d'envoi inconnu ne borne rien. */
+export function autourDuMatch(debut: number, instant: string): boolean {
+  if (Number.isNaN(debut)) return true;
+  const t = Date.parse(instant);
+  return t > debut - FENETRE_AVANT_MS && t < debut + FENETRE_APRES_MS;
+}
+
 /** La rencontre est-elle dans sa fenetre a cet instant ? */
 export function dansLaFenetre(
   match: { date?: string | null; time?: string | null },

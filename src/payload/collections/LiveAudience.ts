@@ -52,7 +52,7 @@ export const LiveAudience: CollectionConfig = {
       label: 'Visiteur',
     },
     {
-      // Ne vaut que pour ceux qui ont ferme le bandeau de mesure. Tire au
+      // Absent chez ceux qui ont refuse d'etre reconnus. Tire au
       // hasard comme l'autre, mais il survit a la fermeture du navigateur :
       // c'est ce qui permet de savoir combien de spectateurs reviennent d'un
       // match a l'autre, et rien de plus.
@@ -71,7 +71,8 @@ export const LiveAudience: CollectionConfig = {
     {
       // Le dernier battement recu. C'est ce champ qui dit qui est encore la :
       // un spectateur present est un spectateur dont la derniere trace est
-      // fraiche, car un onglet ferme ne previent pas toujours.
+      // fraiche, car un onglet ferme ne previent pas toujours. Quand il previent,
+      // c'est l'heure exacte du depart.
       name: 'fin',
       type: 'date',
       required: true,

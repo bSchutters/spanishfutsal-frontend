@@ -8,7 +8,7 @@
  * message que personne ne pourra recouper avec quoi que ce soit.
  */
 
-import { courbeParMinute, pointeSimultanee, resumer, type Trace } from '../src/lib/audienceCalculs'
+import { compterLesPersonnes, courbeParMinute, pointeSimultanee, resumer, type Trace } from '../src/lib/audienceCalculs'
 
 const MINUTE = 60_000
 const DEPART = Date.parse('2026-09-12T20:00:00Z')
@@ -46,7 +46,11 @@ verifie('pointe, trois qui se chevauchent', pointeSimultanee([trace(0, 30), trac
 verifie('pointe, trois qui ne se croisent jamais', pointeSimultanee([trace(0, 10), trace(11, 20), trace(21, 30)]), 1)
 
 // Le depart de l'un a l'instant exact de l'arrivee de l'autre ne fait pas deux.
-verifie('pointe, une releve a la seconde', pointeSimultanee([trace(0, 10), trace(10, 20)]), 1)
+// Il faut pour cela que le depart soit annonce, sinon son heure exacte est inconnue.
+verifie('pointe, une releve a la seconde', pointeSimultanee([{ ...trace(0, 10), parti: true }, trace(10, 20)]), 1)
+
+// Une presence d'un seul signe a bien existe : elle compte dans la pointe.
+verifie('pointe, un passage eclair compte', pointeSimultanee([trace(0, 10), trace(5, 5)]), 2)
 
 verifie(
   'pointe atteinte au milieu, pas a la fin',
@@ -78,6 +82,14 @@ verifie(
 // Une diffusion plus courte qu'une minute doit quand meme rendre un point.
 verifie("courbe, moins d'une minute", courbeParMinute([trace(0, 0)], DEPART, DEPART), [1])
 
+// Reste quarante secondes entre deux releves : la minute doit le montrer, et le
+// sommet de la courbe doit etre la pointe annoncee.
+const eclair = [trace(0, 4), { ...trace(2.2, 2.8), parti: true }]
+verifie('courbe, un passage entre deux minutes apparait', courbeParMinute(eclair, DEPART, DEPART + 4 * MINUTE), [
+  1, 1, 2, 1, 1,
+])
+verifie('courbe, son sommet est la pointe', pointeSimultanee(eclair), 2)
+
 // --- Le resume complet ---
 
 verifie('resume, aucune trace', resumer([]), null)
@@ -98,6 +110,9 @@ verifie('resume, longueur de la courbe', rapport?.courbe.length, 61)
 // est credite d'un battement, sinon la moyenne serait tiree vers le bas par
 // tous ceux qui ouvrent et referment.
 verifie('resume, un seul battement credite un battement', resumer([trace(0, 0)])?.dureeMoyenneMinutes, 0.5)
+
+// Un depart annonce est date a la seconde : aucun battement n'est ajoute.
+verifie('resume, un depart annonce est exact', resumer([{ ...trace(0, 3), parti: true }])?.dureeMoyenneMinutes, 3)
 
 // --- Le spectateur qui part et revient ---
 
@@ -207,6 +222,36 @@ verifie('identite, habitues inconnus du calcul pur', melange?.habitues, null)
 const tardive = resumer([trace(0, 10, false, 'd'), avec(trace(20, 30, false, 'd'), { durable: 'ddd' })])
 
 verifie('identite, acceptee en cours de match', tardive?.avecIdentite, 1)
+
+// Le site ferme puis rouvert donne un nouvel onglet, donc un nouvel identifiant.
+// Reconnue, la personne ne compte qu'une fois et sa duree s'additionne.
+const deuxOnglets = [
+  { ...avec(trace(0, 20, false, 'onglet1'), { durable: 'eee' }), parti: true },
+  { ...avec(trace(40, 60, false, 'onglet2'), { durable: 'eee' }), parti: true },
+]
+verifie('identite, deux onglets, une personne', resumer(deuxOnglets)?.uniques, 1)
+verifie('identite, deux onglets, durees additionnees', resumer(deuxOnglets)?.dureeMoyenneMinutes, 40)
+verifie('identite, sans accord, deux inconnus', compterLesPersonnes([trace(0, 1), trace(2, 3)]), 2)
+
+// Deux presences reunies gardent ce que chacune a etabli.
+const reunies = resumer([
+  trace(0, 5, false, 'f'),
+  avec(trace(5, 10, false, 'f'), { son: true, coupures: 3, durable: 'fff' }),
+])
+verifie('reunion, le son est garde', reunies?.partSon, 100)
+verifie('reunion, les coupures sont gardees', reunies?.coupuresMoyennes, 3)
+verifie('reunion, l identite est gardee', reunies?.avecIdentite, 1)
+
+// --- La fin de la salle ---
+
+// Quatre personnes jusqu'au coup de sifflet, puis une qui rouvre le lecteur
+// cinq minutes plus tard : les quatre ont quand meme tenu jusqu'au bout.
+const retardataire = [
+  ...['g', 'h', 'i', 'j', 'k'].map((v) => trace(0, 50, false, v)),
+  trace(10, 20, false, 'l'),
+  trace(55, 55, false, 'm'),
+]
+verifie('fin, un retardataire ne la deplace pas', resumer(retardataire)?.retention.jusquauBout, 6)
 
 console.log(echecs ? `\n${echecs} cas en echec` : '\nTous les cas passent')
 process.exit(echecs ? 1 : 0)

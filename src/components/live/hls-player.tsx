@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { usePleinEcranDeSecours } from "@/hooks/usePleinEcranDeSecours";
 import { useBattementAudience } from "@/hooks/useBattementAudience";
 import { useEcranAllume } from "@/hooks/useEcranAllume";
+import { useMesureDuLecteur } from "@/hooks/useMesureDuLecteur";
 import { avecReprise } from "@/lib/avecReprise";
 import { suivreLaConnexion } from "@/lib/connexion";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,10 @@ const RECUL_DU_BORD_S = 8;
 
 // Duree de lecture sans accroc a partir de laquelle la panne est oubliee.
 const LECTURE_STABLE_MS = 30_000;
+
+// En dessous, l'image a hesite sans que personne ne le remarque : ce n'est pas
+// une coupure.
+const COUPURE_MIN_MS = 1_000;
 
 /**
  * Lance la lecture en avalant les refus attendus.
@@ -161,6 +166,10 @@ export default function HlsPlayer({ url }: { url: string }) {
   // reviennent pas en arriere, c'est un vecu, pas un etat.
   const [sonActive, setSonActive] = useState(false);
   const [coupures, setCoupures] = useState(0);
+  // Vrai des la premiere image. `enLecture` part a vrai avant que quoi que ce
+  // soit ne joue : s'y fier comptait comme spectateur quelqu'un devant un rond
+  // qui tourne, ou dont le telephone a refuse la lecture automatique.
+  const [demarre, setDemarre] = useState(false);
 
   // Tant que la lecture tourne, le site sait qu'une personne de plus regarde.
   // En pause, ferme, ou l'onglet en arriere-plan, le compteur la laisse expirer.
@@ -168,12 +177,17 @@ export default function HlsPlayer({ url }: { url: string }) {
   // toucher son telephone, et il se met en veille pour cette raison exacte.
   useEcranAllume(enLecture);
 
-  useBattementAudience(matchId, {
-    enLecture,
-    son: sonActive,
-    pleinEcran: pleinEcranUtilise,
-    coupures,
-  });
+  useBattementAudience(
+    matchId,
+    {
+      enLecture: enLecture && demarre && !erreur,
+      son: sonActive,
+      pleinEcran: pleinEcranUtilise,
+      coupures,
+    },
+    video,
+  );
+  useMesureDuLecteur(video);
 
   // L'adresse change a chaque verification du bandeau, parce qu'elle est signee.
   // Elle est suivie dans une reference et non dans les dependances d'un effet :
@@ -534,15 +548,45 @@ export default function HlsPlayer({ url }: { url: string }) {
     // Le lecteur attend des donnees qui ne viendront pas : il est sorti de la
     // fenetre. On le ramene au bord plutot que de le laisser caler.
     const rattraper = () => {
-      // Chaque attente est une coupure vecue par le spectateur. C'est la seule
-      // mesure qui dise si la diffusion a ete confortable, ce qu'aucun compteur
-      // d'audience ne raconte.
-      setCoupures((n) => n + 1);
+      noterUneAttente();
       auBordDuDirect(element);
     };
-    element.addEventListener("waiting", rattraper);
 
-    return () => element.removeEventListener("waiting", rattraper);
+    // Une attente qui dure est une coupure vecue par le spectateur. C'est la
+    // seule mesure qui dise si la diffusion a ete confortable, ce qu'aucun
+    // compteur d'audience ne raconte.
+    //
+    // Le premier chargement n'en est pas une, ni l'attente qui suit un saut
+    // demande par le spectateur : reprendre apres une pause ou revenir au
+    // direct recharge toujours un instant.
+    let aJoue = false;
+    let attente: ReturnType<typeof setTimeout> | undefined;
+
+    const noterUneAttente = () => {
+      if (!aJoue || element.seeking || attente) return;
+      attente = setTimeout(() => {
+        attente = undefined;
+        if (element.paused) return;
+        setCoupures((n) => n + 1);
+        // Une seule fois par coupure : la suivante attendra que l'image revienne.
+        aJoue = false;
+      }, COUPURE_MIN_MS);
+    };
+
+    const surImage = () => {
+      aJoue = true;
+      clearTimeout(attente);
+      attente = undefined;
+    };
+
+    element.addEventListener("waiting", rattraper);
+    element.addEventListener("playing", surImage);
+
+    return () => {
+      clearTimeout(attente);
+      element.removeEventListener("waiting", rattraper);
+      element.removeEventListener("playing", surImage);
+    };
   }, [auBordDuDirect]);
 
   const enPanne =
@@ -573,6 +617,7 @@ export default function HlsPlayer({ url }: { url: string }) {
         playsInline
         onPlay={() => setEnLecture(true)}
         onPause={() => setEnLecture(false)}
+        onPlaying={() => setDemarre(true)}
         onLoadedData={() => setPret(true)}
         className="absolute inset-0 h-full w-full"
       />
@@ -605,6 +650,8 @@ export default function HlsPlayer({ url }: { url: string }) {
                 essais.current = 0;
                 setTentatives(0);
                 setErreur(false);
+                // Plus compte comme spectateur tant que l'image n'est pas revenue.
+                setDemarre(false);
                 reveiller();
                 rebrancher();
               }}

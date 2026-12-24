@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { ABSENCE_MAX_MS, BATTEMENT_S } from "@/lib/battement";
 import { identiteDurable } from "@/lib/identiteDurable";
+import { identifiant } from "@/lib/identiteDOnglet";
 import { useLiveStore } from "@/store/useLiveStore";
 import { provenance } from "@/lib/provenance";
 
@@ -21,31 +22,9 @@ import { provenance } from "@/lib/provenance";
  * pour une audience.
  */
 
-const CLE = "uda-visiteur";
-
-/** Un identifiant de session, cree au besoin. */
-function identifiant(): string | null {
-  try {
-    const existant = sessionStorage.getItem(CLE);
-    if (existant) return existant;
-
-    // Deux mots de base 36 : assez large pour qu'une collision entre deux
-    // spectateurs d'un meme match soit hors de portee.
-    const neuf = `${Math.random().toString(36).slice(2, 12)}${Math.random()
-      .toString(36)
-      .slice(2, 8)}`.replace(/[^a-z0-9]/g, "");
-
-    sessionStorage.setItem(CLE, neuf);
-    return neuf;
-  } catch {
-    // Navigation privee stricte, ou stockage refuse : on ne compte pas cette
-    // personne plutot que de la compter a neuf a chaque battement.
-    return null;
-  }
-}
-
 /** Ce que le lecteur sait de la seance en cours. */
 export type EtatSpectateur = {
+  /** L'image a demarre et n'est ni en pause ni en panne. */
   enLecture: boolean;
   /** Le son a ete active au moins une fois. */
   son: boolean;
@@ -58,6 +37,8 @@ export type EtatSpectateur = {
 export function useBattementAudience(
   matchId: number | null | undefined,
   etat: EtatSpectateur,
+  /** La balise du lecteur, pour verifier que l'image avance vraiment. */
+  video: React.RefObject<HTMLVideoElement | null>,
 ) {
   // Lu a chaque battement plutot que capture dans l'effet : le son, le plein
   // ecran et les coupures changent en cours de seance, et relier l'effet a
@@ -97,6 +78,9 @@ export function useBattementAudience(
 
     let premier = true;
 
+    // Ou en etait l'image au signe precedent.
+    let position: number | null = null;
+
     const battre = () => {
       if (arrete) return;
 
@@ -104,6 +88,13 @@ export function useBattementAudience(
       // match en travaillant, c'est le regarder. Passe cinq minutes sans
       // revenir, en revanche, c'est un onglet oublie.
       if (cacheDepuis && Date.now() - cacheDepuis > ABSENCE_MAX_MS) return;
+
+      // Une image figee depuis le signe precedent n'est regardee par personne :
+      // flux coupe, reseau perdu. On se tait, et la presence expire d'elle-meme.
+      const actuelle = video.current?.currentTime ?? null;
+      const figee = actuelle !== null && actuelle === position;
+      position = actuelle;
+      if (figee) return;
 
       fetch("/api/live-audience", {
         method: "POST",
@@ -114,9 +105,8 @@ export function useBattementAudience(
           mobile,
           largeur,
           source,
-          // Nulle tant que le bandeau de mesure n'a pas ete ferme : sans
-          // elle, la personne est comptee mais pas reconnue d'un match a
-          // l'autre.
+          // Nulle apres un refus : la personne est alors comptee mais pas
+          // reconnue d'un match a l'autre.
           durable: identiteDurable(),
           son: dernier.current.son,
           pleinEcran: dernier.current.pleinEcran,
@@ -181,6 +171,10 @@ export function useBattementAudience(
     battre();
     const rythme = setInterval(battre, BATTEMENT_S * 1000);
 
+    // Le premier signe part avant la lecture, donc avant de savoir si le son est
+    // passe. Un second, peu apres, le dit aussi pour les visites tres courtes.
+    const confirmation = setTimeout(battre, 5000);
+
     // `pagehide` plutot que `beforeunload` : c'est le seul que Safari mobile
     // declenche a coup sur, et il couvre aussi la mise en cache de la page.
     window.addEventListener("pagehide", annoncerLeDepart);
@@ -201,6 +195,7 @@ export function useBattementAudience(
     return () => {
       arrete = true;
       clearInterval(rythme);
+      clearTimeout(confirmation);
       document.removeEventListener("visibilitychange", surRetour);
       window.removeEventListener("pagehide", annoncerLeDepart);
 
@@ -209,5 +204,5 @@ export function useBattementAudience(
       // ferait danser le compteur a chaque coup d'oeil ailleurs.
       partirEtPrevenir();
     };
-  }, [matchId, etat.enLecture]);
+  }, [matchId, etat.enLecture, video]);
 }
