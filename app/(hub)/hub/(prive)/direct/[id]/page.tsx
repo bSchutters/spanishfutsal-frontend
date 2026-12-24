@@ -415,7 +415,7 @@ export default async function PageDiffusion({
         ) : null}
 
         {parcours && aDesLignes(parcours.liens) ? (
-          <Panneau titre="Par quel lien">
+          <Panneau titre="Par quel lien ils sont arrivés">
             <Repartition compte={parcours.liens} />
           </Panneau>
         ) : null}

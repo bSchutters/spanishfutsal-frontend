@@ -29,6 +29,14 @@ export const Matches: CollectionConfig = {
         return doc
       },
     ],
+    beforeDelete: [
+      /** Les mesures du direct partent avec le match : elles exigent une rencontre. */
+      async ({ id, req }) => {
+        for (const collection of ['live-parcours', 'live-moments'] as const) {
+          await req.payload.delete({ collection, where: { match: { equals: id } }, overrideAccess: true, req })
+        }
+      },
+    ],
     afterDelete: [
       revalidateAfterDelete(['matches', 'players']),
       /** Un match supprime ici est annule dans le Hub, jamais efface. */

@@ -23,15 +23,18 @@ export type RencontreAAnnoncer = {
 /**
  * La rencontre en cours, sinon la prochaine : la seule qu'on puisse annoncer
  * en retard. Une rencontre compte jusqu'a la fermeture de sa fenetre, la meme
- * que celle du direct.
+ * que celle du direct, sauf si l'appelant la prolonge.
  */
-export async function rencontreAAnnoncer(maintenant = Date.now()): Promise<RencontreAAnnoncer | null> {
+export async function rencontreAAnnoncer(
+  maintenant = Date.now(),
+  apres = FENETRE_APRES_MS,
+): Promise<RencontreAAnnoncer | null> {
   const matchs = await getMatchs();
 
   const suivante = matchs
     .filter((match) => match.date && match.time)
     .map((match) => ({ match, debut: coupDEnvoi(match.date, match.time) }))
-    .filter(({ debut }) => !Number.isNaN(debut) && debut + FENETRE_APRES_MS > maintenant)
+    .filter(({ debut }) => !Number.isNaN(debut) && debut + apres > maintenant)
     .sort((a, b) => a.debut - b.debut)[0];
 
   if (!suivante) return null;

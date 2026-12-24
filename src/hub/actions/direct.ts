@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import type { Resultat } from "@/hub/actions/evenements";
 import { rencontreAAnnoncer } from "@/hub/direct/annonce";
-import { estUnique, GENRES_MOMENT, type GenreMoment, type Moment } from "@/hub/direct/moments";
+import { estUnique, GENRES_MOMENT, MATCH_APRES_MS, MATCH_AVANT_MS, type GenreMoment, type Moment } from "@/hub/direct/moments";
 import { exigerModule } from "@/hub/session";
 import { ecrireLAnnonce } from "@/lib/annonceDeRetard";
 import { GENRES_ANNONCE, MESSAGE_ANNONCE_MAX, type AnnonceDeRetard, type GenreAnnonce } from "@/lib/attenteDuDirect";
@@ -71,10 +71,6 @@ export async function retirerLAnnonce(): Promise<Resultat> {
   revalidatePath("/hub/retard");
   return { ok: true };
 }
-
-// Un match et ses arrets de jeu : au-dela, l'heure saisie est une erreur.
-const MATCH_AVANT_MS = 30 * 60 * 1000;
-const MATCH_APRES_MS = 3 * 60 * 60 * 1000;
 
 /**
  * Note un moment du match : maintenant, ou a l'heure donnee pour completer

@@ -9,6 +9,7 @@ import { formaterDateCourte, formaterHeure } from "@/hub/dates";
 import type { Fidelite } from "@/hub/direct/analyses";
 import { rencontreAAnnoncer } from "@/hub/direct/annonce";
 import { lireLaFidelite, listerLesDiffusions, listerLesMoments, type Diffusion } from "@/hub/direct/donnees";
+import { MATCH_APRES_MS } from "@/hub/direct/moments";
 import { peutEditer } from "@/hub/droits";
 import { exigerModule } from "@/hub/session";
 import { FENETRE_AVANT_MS } from "@/lib/fenetreDuMatch";
@@ -115,7 +116,7 @@ export default async function PageDirect() {
   // Le match en cours, pour noter les buts et la mi-temps au moment ou ils
   // arrivent.
   const edition = peutEditer(user, "live");
-  const rencontre = edition ? await rencontreAAnnoncer() : null;
+  const rencontre = edition ? await rencontreAAnnoncer(undefined, MATCH_APRES_MS) : null;
   // eslint-disable-next-line react-hooks/purity -- rendu une fois par requete, sur le serveur
   const commence = rencontre && Date.now() >= Date.parse(rencontre.debut) - FENETRE_AVANT_MS;
   const moments = rencontre && commence ? await listerLesMoments(rencontre.id) : [];

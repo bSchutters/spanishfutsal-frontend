@@ -1,5 +1,6 @@
 import type { Trace } from "@/lib/audienceCalculs";
-import { coupDEnvoi } from "@/lib/fenetreDuMatch";
+import { autourDuMatch, coupDEnvoi } from "@/lib/fenetreDuMatch";
+import { getMatchs } from "@/lib/getMatchs";
 import { getPayloadClient } from "@/lib/payload";
 import { mesurerLaFidelite, type Fidelite, type Parcours } from "./analyses";
 import type { Moment } from "./moments";
@@ -77,7 +78,10 @@ export async function listerLesDiffusions(combien = 200): Promise<Diffusion[]> {
   return (docs as unknown as FicheBrute[]).map(convertir);
 }
 
-/** Ce qu'il faut pour analyser une diffusion au-dela de son rapport. */
+/**
+ * Ce qu'il faut pour analyser une diffusion au-dela de son rapport. Dans la meme
+ * fenetre que lui : les essais de l'apres-midi n'y comptent pas.
+ */
 export async function lireLaSoiree(matchId: number) {
   const payload = await getPayloadClient();
   const commun = {
@@ -98,8 +102,10 @@ export async function lireLaSoiree(matchId: number) {
   const debut = match?.date && match.time ? coupDEnvoi(match.date, match.time) : NaN;
 
   return {
-    traces: traces.docs as unknown as Trace[],
-    parcours: parcours.docs as unknown as Parcours[],
+    traces: (traces.docs as unknown as Trace[]).filter((t) => autourDuMatch(debut, t.debut)),
+    parcours: (parcours.docs as unknown as (Parcours & { vu_le: string })[]).filter((p) =>
+      autourDuMatch(debut, p.vu_le),
+    ),
     moments,
     coupDEnvoi: Number.isNaN(debut) ? null : new Date(debut).toISOString(),
   };
@@ -127,17 +133,17 @@ export async function lireLaFidelite(diffusions: Diffusion[]): Promise<Fidelite>
   const { docs } = await payload.find({
     collection: "live-audience",
     where: { durable: { exists: true } },
-    select: { durable: true, match: true },
+    select: { durable: true, match: true, debut: true },
     pagination: false,
     limit: 50_000,
     depth: 0,
     overrideAccess: true,
   });
 
-  const presences = (docs as unknown as { durable: string; match: number }[]).map(({ durable, match }) => ({
-    durable,
-    matchId: match,
-  }));
+  const envois = new Map((await getMatchs()).map((m) => [m.id, coupDEnvoi(m.date ?? "", m.time ?? "")]));
+  const presences = (docs as unknown as { durable: string; match: number; debut: string }[])
+    .filter(({ match, debut }) => autourDuMatch(envois.get(match) ?? NaN, debut))
+    .map(({ durable, match }) => ({ durable, matchId: match }));
 
   // La liste arrive de la plus recente a la plus ancienne.
   const ordre = diffusions.flatMap((d) => (d.matchId === null ? [] : [d.matchId])).reverse();

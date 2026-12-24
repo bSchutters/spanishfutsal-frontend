@@ -75,7 +75,7 @@ export function envoyerLeParcours(): void {
   file = file.then(() => {
     const envoi = corps();
     if (!envoi) return;
-    return fetch("/api/live-parcours", {
+    return fetch("/api/parcours-du-direct", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: envoi,
@@ -89,7 +89,7 @@ export function envoyerEnPartant(): void {
   const envoi = corps();
   if (!envoi) return;
   try {
-    navigator.sendBeacon("/api/live-parcours", new Blob([envoi], { type: "application/json" }));
+    navigator.sendBeacon("/api/parcours-du-direct", new Blob([envoi], { type: "application/json" }));
   } catch {
     // Tant pis : l'envoi precedent dit deja l'essentiel.
   }

@@ -18,3 +18,7 @@ export type Moment = { id: number; genre: GenreMoment; instant: string };
 
 /** Ceux qui n'arrivent qu'une fois : les noter de nouveau corrige l'heure. */
 export const estUnique = (genre: GenreMoment) => !genre.startsWith("but");
+
+// Un match et ses arrets de jeu : au-dela, l'heure saisie est une erreur.
+export const MATCH_AVANT_MS = 30 * 60 * 1000;
+export const MATCH_APRES_MS = 3 * 60 * 60 * 1000;

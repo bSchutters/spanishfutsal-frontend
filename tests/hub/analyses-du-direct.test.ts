@@ -1,3 +1,4 @@
+import { autourDuMatch } from "@/lib/fenetreDuMatch";
 import { describe, expect, it } from "vitest";
 
 import { bilanDeLaMiTemps, mesurerLaFidelite, resumerLeParcours, type Parcours } from "@/hub/direct/analyses";
@@ -21,7 +22,8 @@ const trace = (visiteur: string, debut: number, fin: number, durable?: string): 
 
 describe("du bandeau a l'image", () => {
   const lignes: Parcours[] = [
-    { visiteur: "curieux" },
+    // A vu le bandeau sans jamais regarder : ne dit pas d'ou l'on regardait.
+    { visiteur: "curieux", ville: "Namur", lien: "story" },
     {
       visiteur: "bloque",
       durable: "bloque000",
@@ -55,6 +57,7 @@ describe("du bandeau a l'image", () => {
   it("dit avec quoi l'image n'est jamais venue", () => {
     expect(r.sansImage).toEqual({ "iPhone, Appli Instagram": 1 });
     expect(r.villes).toEqual({ Bruxelles: 1 });
+    expect(r.liens).toEqual({ story: 1 });
   });
 
   it("ne dit rien sans donnees", () => {
@@ -136,6 +139,15 @@ describe("le parcours recu d'un navigateur", () => {
       H,
     )!;
     expect(lu).toMatchObject({ attente: 7200, pannes: 0, lien: null, connexion: null, durable: null, ouvertures: [] });
+  });
+});
+
+describe("la fenetre du match", () => {
+  it("ecarte les essais de l'apres-midi, et ne borne rien sans coup d'envoi", () => {
+    const essai = new Date(H - 6 * 3600_000).toISOString();
+    expect(autourDuMatch(H, a(20))).toBe(true);
+    expect(autourDuMatch(H, essai)).toBe(false);
+    expect(autourDuMatch(NaN, essai)).toBe(true);
   });
 });
 

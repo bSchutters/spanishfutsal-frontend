@@ -29,6 +29,9 @@ function villeDe(request: NextRequest): string | null {
  * Le navigateur envoie a chaque fois l'etat complet de son onglet, et la fiche
  * est remplacee : un envoi perdu se rattrape au suivant, un envoi double ne
  * change rien.
+ *
+ * L'adresse differe du nom de la collection : la meme masquerait celle de
+ * Payload, et l'admin ne pourrait plus supprimer de fiches.
  */
 export async function POST(request: NextRequest) {
   try {

@@ -34,6 +34,13 @@ export function useMesureDuLecteur(video: React.RefObject<HTMLVideoElement | nul
       if (duree >= ATTENTE_MIN_MS) noterUneAttente(duree);
     };
 
+    /** La fin d'une attente qu'aucune image n'a close. */
+    const finirSansImage = () => {
+      // Camera coupee par le club : ce n'est pas un probleme de diffusion.
+      if (useLiveStore.getState().live) cloreLAttente();
+      else attendDepuis = null;
+    };
+
     const surImage = () => {
       aJoue = true;
       cloreLAttente();
@@ -50,9 +57,7 @@ export function useMesureDuLecteur(video: React.RefObject<HTMLVideoElement | nul
     const surPause = () => cloreLAttente();
 
     const releve = setInterval(() => {
-      // Camera coupee par le club : l'attente s'arrete la, ce n'est pas un
-      // probleme de diffusion.
-      if (!useLiveStore.getState().live) cloreLAttente();
+      if (!useLiveStore.getState().live) finirSansImage();
 
       if (aJoue && !element.paused && element.seekable.length) {
         const retard = element.seekable.end(element.seekable.length - 1) - element.currentTime;
@@ -63,7 +68,7 @@ export function useMesureDuLecteur(video: React.RefObject<HTMLVideoElement | nul
     }, RELEVE_MS);
 
     const enPartant = () => {
-      cloreLAttente();
+      finirSansImage();
       envoyerEnPartant();
     };
 
@@ -78,7 +83,7 @@ export function useMesureDuLecteur(video: React.RefObject<HTMLVideoElement | nul
       element.removeEventListener("waiting", surAttente);
       element.removeEventListener("pause", surPause);
       window.removeEventListener("pagehide", enPartant);
-      cloreLAttente();
+      finirSansImage();
       envoyerLeParcours();
     };
   }, [video]);

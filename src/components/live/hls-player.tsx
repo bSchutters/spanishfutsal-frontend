@@ -429,6 +429,8 @@ export default function HlsPlayer({ url }: { url: string }) {
               adresseRefusee.current = null;
               setErreur(false);
               setReprise(false);
+              // Plus compte comme spectateur tant que l'image n'est pas revenue.
+              setDemarre(false);
               reveiller();
               setEssai((n) => n + 1);
             }}

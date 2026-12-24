@@ -50,6 +50,7 @@ export type ResumeDuParcours = {
   /** Spectateurs ayant subi au moins une coupure de dix secondes. */
   avecPanne: number;
   retard: number | null;
+  /** Ces quatre-la chez ceux qui ont eu l'image, les liens chez tous. */
   systemes: Record<string, number>;
   navigateurs: Record<string, number>;
   /** Vide le plus souvent : seul Android le dit. */
@@ -103,10 +104,10 @@ export function resumerLeParcours(lignes: Parcours[]): ResumeDuParcours | null {
       : 0,
     avecPanne: spectateurs.filter((g) => somme(g, "pannes") > 0).length,
     retard: mediane(lignes.flatMap((p) => (typeof p.retard === "number" ? [p.retard] : []))),
-    systemes: compter(gens, "systeme"),
-    navigateurs: compter(gens, "navigateur"),
-    connexions: compter(gens, "connexion"),
-    villes: compter(gens, "ville"),
+    systemes: compter(spectateurs, "systeme"),
+    navigateurs: compter(spectateurs, "navigateur"),
+    connexions: compter(spectateurs, "connexion"),
+    villes: compter(spectateurs, "ville"),
     liens: compter(gens, "lien"),
     sansImage,
   };
