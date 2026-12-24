@@ -80,6 +80,8 @@ export default function LiveBanner() {
                         ? data.viewers
                         : null,
                     match: data.match ?? null,
+                    attendreJusqua:
+                      typeof data.attendreJusqua === "number" ? data.attendreJusqua : null,
                   }
                 : null,
               // Pas encore de diffusion, mais une rencontre a attendre : la

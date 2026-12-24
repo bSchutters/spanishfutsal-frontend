@@ -34,7 +34,7 @@ import {
 
 // Le delai avant chaque tentative de rebranchement, en millisecondes. Le dernier
 // vaut pour toutes les suivantes : le lecteur n'abandonne jamais tant qu'il est
-// ouvert, parce qu'une mi-temps dure plus longtemps que n'importe quel plafond.
+// ouvert, parce qu'une perte de reseau dans la salle n'a pas de duree connue.
 const DELAIS_REPRISE_MS = [1_000, 3_000, 5_000, 10_000];
 
 // A partir de ce nombre de tentatives, on explique au lieu de faire tourner un
@@ -121,7 +121,7 @@ export default function HlsPlayer({ url }: { url: string }) {
   const [tentatives, setTentatives] = useState(0);
   // Vrai entre une panne et le retour de l'image.
   const [figee, setFigee] = useState(false);
-  // Le club a coupe sa diffusion, a la mi-temps par exemple.
+  // La salle ne diffuse plus, sur une perte de reseau par exemple.
   const coupee = useLiveStore((s) => s.coupeeDepuis !== null);
 
   // Trois mesures de confort, envoyees avec le battement. Elles ne decrivent
@@ -165,8 +165,8 @@ export default function HlsPlayer({ url }: { url: string }) {
   /**
    * Une panne, et la tentative de s'en remettre.
    *
-   * Deux cas attendus : l'adresse signee arrivee a expiration, et le club qui
-   * coupe sa camera a la mi-temps puis la relance. On demande au bandeau une
+   * Deux cas attendus : l'adresse signee arrivee a expiration, et le reseau de
+   * la salle qui lache puis revient. On demande au bandeau une
    * adresse fraiche et on se rebranche, de plus en plus espace, sans jamais
    * abandonner : le visiteur n'a pas a deviner qu'il faut recharger la page.
    */
@@ -184,7 +184,7 @@ export default function HlsPlayer({ url }: { url: string }) {
 
     minuteur.current = setTimeout(() => {
       minuteur.current = null;
-      // Diffusion coupee par le club : rien a rebrancher, son retour le fera
+      // La salle ne diffuse plus : rien a rebrancher, son retour le fera
       // (voir l'abonnement plus bas).
       if (useLiveStore.getState().coupeeDepuis === null) rebrancher();
     }, delai);
@@ -264,7 +264,7 @@ export default function HlsPlayer({ url }: { url: string }) {
     return useLiveStore.subscribe((etat, avant) => {
       if (etat.live?.hlsUrl) adresse.current = etat.live.hlsUrl;
 
-      // Le club a relance sa diffusion. Si l'image s'etait arretee, on repart
+      // La diffusion est revenue. Si l'image s'etait arretee, on repart
       // sans attendre ; si elle n'a jamais cesse, la coupure n'etait qu'une
       // reponse manquee et il ne faut surtout pas y toucher.
       const deRetour = avant.coupeeDepuis !== null && etat.coupeeDepuis === null;

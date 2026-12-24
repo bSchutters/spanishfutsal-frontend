@@ -23,6 +23,12 @@ export type Live = {
   hlsUrl: string | null;
   viewers: number | null;
   match: LiveMatch | null;
+  /**
+   * Jusqu'a quand attendre l'image si elle disparait, en millisecondes : la fin
+   * prevue du match et un peu de retard (voir fenetreDuMatch.ts). Absent, le
+   * lecteur se referme des que la diffusion s'arrete.
+   */
+  attendreJusqua: number | null;
 };
 
 /**
@@ -83,10 +89,12 @@ type State = {
   lecture: Lecture | null;
   /**
    * Depuis quand la diffusion est coupee alors qu'un lecteur est ouvert, ou
-   * null. Une coupure n'est pas une fin : a la mi-temps, le club peut arreter sa
-   * camera et la relancer.
+   * null. Avant la fin prevue du match, une coupure n'est pas une fin : le reseau
+   * de la salle a lache, et l'image va revenir.
    */
   coupeeDepuis: number | null;
+  /** Celui du dernier direct vu : il doit survivre a sa disparition. */
+  attendreJusqua: number | null;
   /** Hauteur reelle du bandeau, en pixels. Zero quand il n'y a pas de direct. */
   hauteurBandeau: number;
   /**
@@ -103,31 +111,21 @@ type State = {
   reveiller: () => void;
 };
 
-/**
- * Combien de temps le lecteur reste ouvert sans diffusion.
- *
- * Il se refermait a la premiere reponse negative : une camera coupee a la
- * mi-temps, ou une seule reponse manquee du diffuseur, renvoyait tout le monde
- * sur la page sans un mot. Vingt minutes couvrent une mi-temps, et une vraie fin
- * de match finit par refermer le lecteur.
- */
-export const COUPURE_MAX_MS = 20 * 60 * 1000;
-
 /** Ce que devient le lecteur quand la route ne trouve plus de diffusion. */
 function apresLaCoupure(
-  etat: Pick<State, "lecture" | "coupeeDepuis">,
+  etat: Pick<State, "lecture" | "coupeeDepuis" | "attendreJusqua">,
 ): Pick<State, "lecture" | "coupeeDepuis"> {
-  const { lecture, coupeeDepuis } = etat;
+  const { lecture, coupeeDepuis, attendreJusqua } = etat;
 
   // Un replay ne depend pas du direct ; YouTube gere lui-meme ses coupures et
   // garde la fermeture immediate.
   if (lecture?.mode === "replay") return { lecture, coupeeDepuis: null };
   if (lecture?.mode !== "hls") return { lecture: null, coupeeDepuis: null };
 
-  const depuis = coupeeDepuis ?? Date.now();
-  return Date.now() - depuis > COUPURE_MAX_MS
+  // Le match devrait etre fini : ce n'est plus une coupure, c'est la fin.
+  return Date.now() >= (attendreJusqua ?? 0)
     ? { lecture: null, coupeeDepuis: null }
-    : { lecture, coupeeDepuis: depuis };
+    : { lecture, coupeeDepuis: coupeeDepuis ?? Date.now() };
 }
 
 /**
@@ -142,12 +140,13 @@ export const useLiveStore = create<State>((set, get) => ({
   attente: null,
   lecture: null,
   coupeeDepuis: null,
+  attendreJusqua: null,
   hauteurBandeau: 0,
   reveil: 0,
   setLive: (live, attente = null) =>
     set(
       live
-        ? { live, attente: null, coupeeDepuis: null }
+        ? { live, attente: null, coupeeDepuis: null, attendreJusqua: live.attendreJusqua }
         : {
             live: null,
             attente,
