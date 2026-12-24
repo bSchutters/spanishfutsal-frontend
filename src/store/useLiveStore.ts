@@ -81,6 +81,12 @@ type State = {
   /** Jamais en meme temps qu'un direct : celui-ci l'efface. */
   attente: AttenteDuDirect | null;
   lecture: Lecture | null;
+  /**
+   * Depuis quand la diffusion est coupee alors qu'un lecteur est ouvert, ou
+   * null. Une coupure n'est pas une fin : a la mi-temps, le club peut arreter sa
+   * camera et la relancer.
+   */
+  coupeeDepuis: number | null;
   /** Hauteur reelle du bandeau, en pixels. Zero quand il n'y a pas de direct. */
   hauteurBandeau: number;
   /**
@@ -98,6 +104,33 @@ type State = {
 };
 
 /**
+ * Combien de temps le lecteur reste ouvert sans diffusion.
+ *
+ * Il se refermait a la premiere reponse negative : une camera coupee a la
+ * mi-temps, ou une seule reponse manquee du diffuseur, renvoyait tout le monde
+ * sur la page sans un mot. Vingt minutes couvrent une mi-temps, et une vraie fin
+ * de match finit par refermer le lecteur.
+ */
+export const COUPURE_MAX_MS = 20 * 60 * 1000;
+
+/** Ce que devient le lecteur quand la route ne trouve plus de diffusion. */
+function apresLaCoupure(
+  etat: Pick<State, "lecture" | "coupeeDepuis">,
+): Pick<State, "lecture" | "coupeeDepuis"> {
+  const { lecture, coupeeDepuis } = etat;
+
+  // Un replay ne depend pas du direct ; YouTube gere lui-meme ses coupures et
+  // garde la fermeture immediate.
+  if (lecture?.mode === "replay") return { lecture, coupeeDepuis: null };
+  if (lecture?.mode !== "hls") return { lecture: null, coupeeDepuis: null };
+
+  const depuis = coupeeDepuis ?? Date.now();
+  return Date.now() - depuis > COUPURE_MAX_MS
+    ? { lecture: null, coupeeDepuis: null }
+    : { lecture, coupeeDepuis: depuis };
+}
+
+/**
  * L'etat du direct, partage par tout le site.
  *
  * Le bandeau interroge la route une seule fois pour tout le monde et depose le
@@ -108,25 +141,24 @@ export const useLiveStore = create<State>((set, get) => ({
   live: null,
   attente: null,
   lecture: null,
+  coupeeDepuis: null,
   hauteurBandeau: 0,
   reveil: 0,
   setLive: (live, attente = null) =>
     set(
       live
-        ? { live, attente: null }
+        ? { live, attente: null, coupeeDepuis: null }
         : {
             live: null,
             attente,
             // Le bandeau d'attente mesure lui-meme sa hauteur : la remettre a
             // zero ici la ferait sauter a chaque verification.
             ...(attente ? {} : { hauteurBandeau: 0 }),
-            // La fin de la diffusion referme le lecteur, quelle qu'en soit la
-            // source. Seul un replay survit : il ne depend pas du direct.
-            lecture: get().lecture?.mode === "replay" ? get().lecture : null,
+            ...apresLaCoupure(get()),
           },
     ),
   setHauteurBandeau: (hauteurBandeau) => set({ hauteurBandeau }),
-  ouvrir: (lecture) => set({ lecture }),
-  fermer: () => set({ lecture: null }),
+  ouvrir: (lecture) => set({ lecture, coupeeDepuis: null }),
+  fermer: () => set({ lecture: null, coupeeDepuis: null }),
   reveiller: () => set({ reveil: get().reveil + 1 }),
 }));

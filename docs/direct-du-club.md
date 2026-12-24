@@ -74,8 +74,8 @@ Trois choses a savoir :
   leur page, pas la diffusion.
 - **L'adresse HLS est signee et datee.** Elle change a chaque interrogation et
   finit par etre refusee. Le lecteur s'abonne donc a l'adresse fraiche et se
-  rebranche tout seul quand la sienne est refusee, trois fois avant de rendre la
-  main au visiteur.
+  rebranche tout seul quand la sienne est refusee, sans limite d'essais (voir
+  « La mi-temps »).
 - **Leur liste de lecture ne declare que trois segments**, soit douze secondes.
   hls.js garde toutefois ce qu'il a deja telecharge : sur une diffusion reelle,
   la fenetre de retour observee montait a quarante puis soixante secondes au fil
@@ -109,6 +109,22 @@ demande un nouveau releve a la prochaine diffusion. Un tableau de score ne doit
 donc pas reposer dessus seul. La parade qui marche sans elle reste la plus
 simple : l'operateur regarde le flux et non le terrain, et clique quand il voit
 l'action a l'ecran.
+
+## La mi-temps
+
+Deux facons de la passer, et le lecteur doit survivre aux deux.
+
+- **Le spectateur met en pause, verrouille son telephone ou change d'onglet.**
+  Au-dela de douze secondes, ce qu'il avait en memoire est perime : la reprise se
+  rebranche a neuf, sur une adresse fraiche, au bord du direct. Tant qu'il est en
+  pause, rien ne repart dans son dos.
+- **Le club coupe sa camera puis la relance.** Le lecteur reste ouvert, dit que la
+  diffusion est coupee, et repart seul quand la salle se rallume. Au bout de vingt
+  minutes sans diffusion (`COUPURE_MAX_MS`), il se referme : c'etait la fin.
+
+Une image immobile douze secondes sans pause declenche aussi un rebranchement :
+un flux peut mourir sans qu'aucune erreur ne le dise. Les essais s'espacent
+jusqu'a dix secondes et ne s'arretent pas tant que le lecteur est ouvert.
 
 ## Le plein ecran
 

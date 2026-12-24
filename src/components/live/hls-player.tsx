@@ -32,13 +32,26 @@ import {
  * que le visiteur ne voie aucune difference selon la source.
  */
 
-// Nombre de reprises automatiques avant de rendre la main au visiteur. Trois
-// suffisent : au-dela, ce n'est plus une adresse perimee, c'est une panne.
-const REPRISES_MAX = 3;
+// Le delai avant chaque tentative de rebranchement, en millisecondes. Le dernier
+// vaut pour toutes les suivantes : le lecteur n'abandonne jamais tant qu'il est
+// ouvert, parce qu'une mi-temps dure plus longtemps que n'importe quel plafond.
+const DELAIS_REPRISE_MS = [1_000, 3_000, 5_000, 10_000];
 
-// Au-dela, on considere qu'aucune adresse fraiche ne viendra. Large devant le
-// rythme du bandeau, qui repond en une seconde quand on le reveille.
-const ATTENTE_ADRESSE_MS = 20_000;
+// A partir de ce nombre de tentatives, on explique au lieu de faire tourner un
+// rond : le visiteur doit savoir que ca ne vient pas de chez lui.
+const TENTATIVES_AVANT_MESSAGE = 3;
+
+// Le flux ne garde que douze secondes en memoire : apres une pause plus longue,
+// ce que le lecteur a sous la main est perime, et parfois son adresse aussi. On
+// se rebranche a neuf plutot que de chercher ou reprendre.
+const PAUSE_LONGUE_MS = 12_000;
+
+// Une image immobile aussi longtemps alors que la lecture est demandee, c'est
+// un flux mort que personne n'a signale.
+const IMMOBILE_MS = 12_000;
+
+// Duree de lecture sans accroc a partir de laquelle la panne est oubliee.
+const LECTURE_STABLE_MS = 30_000;
 
 /**
  * Lance la lecture en avalant les refus attendus.
@@ -47,9 +60,16 @@ const ATTENTE_ADRESSE_MS = 20_000;
  * ce soit une panne : lecture automatique interdite, onglet mis en veille pour
  * economiser la batterie, appel remplace par un autre. Sans ce filet, chacun de
  * ces cas laissait une erreur rouge dans la console du visiteur.
+ *
+ * `surInterdit` n'est appele que si le navigateur interdit la lecture sans un
+ * geste du visiteur.
  */
-function lancer(element: HTMLVideoElement) {
-  element.play().catch(() => {});
+function lancer(element: HTMLVideoElement, surInterdit?: () => void) {
+  element.play().catch((refus: unknown) => {
+    if (refus instanceof DOMException && refus.name === "NotAllowedError") {
+      surInterdit?.();
+    }
+  });
 }
 
 type FabriqueHls = typeof Hls;
@@ -86,6 +106,7 @@ export default function HlsPlayer({ url }: { url: string }) {
   const [enLecture, setEnLecture] = useState(true);
   const [muet, setMuet] = useState(true);
   const [volume, setVolume] = useState(100);
+  // Le navigateur ne sait pas lire ce flux : rien a reprendre.
   const [erreur, setErreur] = useState(false);
   // Le plein ecran, avec un repli maison la ou le navigateur ne sait pas faire.
   const {
@@ -94,10 +115,14 @@ export default function HlsPlayer({ url }: { url: string }) {
     dejaUtilise: pleinEcranUtilise,
     basculer: basculerPleinEcran,
   } = usePleinEcranDeSecours(conteneur, video);
-  // Incremente pour remonter le lecteur apres un echec.
+  // Incremente pour rebrancher le lecteur a neuf.
   const [essai, setEssai] = useState(0);
-  // Vrai entre la panne et l'arrivee d'une adresse fraiche.
-  const [reprise, setReprise] = useState(false);
+  // Combien de rebranchements depuis la derniere lecture stable. Zero : tout va.
+  const [tentatives, setTentatives] = useState(0);
+  // Vrai entre une panne et le retour de l'image.
+  const [figee, setFigee] = useState(false);
+  // Le club a coupe sa diffusion, a la mi-temps par exemple.
+  const coupee = useLiveStore((s) => s.coupeeDepuis !== null);
 
   // Trois mesures de confort, envoyees avec le battement. Elles ne decrivent
   // pas la personne mais la seance : a-t-elle entendu le match, l'a-t-elle mis
@@ -124,35 +149,60 @@ export default function HlsPlayer({ url }: { url: string }) {
   // la relier a l'effet de montage remonterait tout le lecteur toutes les
   // quarante-cinq secondes, image coupee et son avec.
   const adresse = useRef(url);
-  const adresseRefusee = useRef<string | null>(null);
-  const reprises = useRef(0);
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const essais = useRef(0);
+  // L'instant de la mise en pause, ou null si la lecture est demandee.
+  const pauseDepuis = useRef<number | null>(null);
+
+  /** Rebranche tout de suite, sur l'adresse la plus fraiche connue. */
+  const rebrancher = useCallback(() => {
+    if (minuteur.current) clearTimeout(minuteur.current);
+    minuteur.current = null;
+    pauseDepuis.current = null;
+    setEssai((n) => n + 1);
+  }, []);
 
   /**
-   * Une panne fatale, et la tentative de s'en remettre.
+   * Une panne, et la tentative de s'en remettre.
    *
-   * Le cas attendu est l'adresse signee arrivee a expiration : le diffuseur
-   * refuse alors la liste de lecture en pleine rencontre. On demande au bandeau
-   * une adresse fraiche plutot que d'afficher un echec, et la lecture reprend
-   * sans que le visiteur ait a toucher a quoi que ce soit.
+   * Deux cas attendus : l'adresse signee arrivee a expiration, et le club qui
+   * coupe sa camera a la mi-temps puis la relance. On demande au bandeau une
+   * adresse fraiche et on se rebranche, de plus en plus espace, sans jamais
+   * abandonner : le visiteur n'a pas a deviner qu'il faut recharger la page.
    */
-  const tenterUneReprise = useCallback(() => {
-    if (reprises.current >= REPRISES_MAX) {
-      setErreur(true);
-      return;
-    }
+  const reprendre = useCallback(() => {
+    // Une tentative est deja prevue, ou la personne est en pause : dans ce cas,
+    // c'est son retour qui rebranchera, pas nous dans son dos.
+    if (minuteur.current || pauseDepuis.current !== null) return;
 
-    reprises.current += 1;
-    adresseRefusee.current = adresse.current;
-    setReprise(true);
+    const delai =
+      DELAIS_REPRISE_MS[Math.min(essais.current, DELAIS_REPRISE_MS.length - 1)];
+    essais.current += 1;
+    setTentatives(essais.current);
+    setFigee(true);
     reveiller();
 
-    if (minuteur.current) clearTimeout(minuteur.current);
     minuteur.current = setTimeout(() => {
-      setReprise(false);
-      setErreur(true);
-    }, ATTENTE_ADRESSE_MS);
-  }, [reveiller]);
+      minuteur.current = null;
+      // Diffusion coupee par le club : rien a rebrancher, son retour le fera
+      // (voir l'abonnement plus bas).
+      if (useLiveStore.getState().coupeeDepuis === null) rebrancher();
+    }, delai);
+  }, [rebrancher, reveiller]);
+
+  /** Lance la lecture, sans le son si c'est la condition du navigateur. */
+  const lancerOuCouperLeSon = useCallback((element: HTMLVideoElement) => {
+    lancer(element, () => {
+      if (element.muted) {
+        setEnLecture(false);
+        return;
+      }
+
+      element.muted = true;
+      setMuet(true);
+      lancer(element, () => setEnLecture(false));
+    });
+  }, []);
 
   useEffect(() => {
     const element = video.current;
@@ -174,7 +224,10 @@ export default function HlsPlayer({ url }: { url: string }) {
         // retard par exemple, et se retablit seul. Seuls les incidents fatals
         // demandent une intervention, sinon on couvrirait un direct qui tourne.
         instance.on(Hls.Events.ERROR, (_evenement, incident) => {
-          if (!annule && incident?.fatal) tenterUneReprise();
+          if (!annule && incident?.fatal) reprendre();
+        });
+        instance.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (!annule && pauseDepuis.current === null) lancerOuCouperLeSon(element);
         });
         instance.loadSource(adresse.current);
         instance.attachMedia(element);
@@ -184,6 +237,7 @@ export default function HlsPlayer({ url }: { url: string }) {
       // Safari et iOS, qui lisent le HLS nativement et ou hls.js ne sert pas.
       if (element.canPlayType("application/vnd.apple.mpegurl")) {
         element.src = adresse.current;
+        lancerOuCouperLeSon(element);
         return;
       }
 
@@ -197,47 +251,107 @@ export default function HlsPlayer({ url }: { url: string }) {
       lecteur.current?.destroy();
       lecteur.current = null;
     };
-  }, [essai, tenterUneReprise]);
+  }, [essai, reprendre, lancerOuCouperLeSon]);
 
   /**
-   * L'adresse fraiche arrive : on rebranche la source sans remonter le lecteur.
+   * L'adresse fraiche est retenue pour le prochain rebranchement.
    *
    * L'abonnement direct au magasin plutot qu'un effet sur une propriete : ce
-   * n'est pas un rendu qui doit declencher le rebranchement, c'est l'arrivee
-   * d'une adresse. Passer par les dependances d'un effet enchainait deux rendus
-   * pour un evenement venu du dehors.
+   * n'est pas un rendu qui doit declencher le rebranchement, c'est le retour de
+   * la diffusion.
    */
   useEffect(() => {
-    return useLiveStore.subscribe((etat) => {
-      const fraiche = etat.live?.hlsUrl;
-      if (!fraiche) return;
+    return useLiveStore.subscribe((etat, avant) => {
+      if (etat.live?.hlsUrl) adresse.current = etat.live.hlsUrl;
 
-      adresse.current = fraiche;
+      // Le club a relance sa diffusion. Si l'image s'etait arretee, on repart
+      // sans attendre ; si elle n'a jamais cesse, la coupure n'etait qu'une
+      // reponse manquee et il ne faut surtout pas y toucher.
+      const deRetour = avant.coupeeDepuis !== null && etat.coupeeDepuis === null;
+      if (deRetour && essais.current > 0 && pauseDepuis.current === null) {
+        rebrancher();
+      }
+    });
+  }, [rebrancher]);
 
-      // Rien a faire hors reprise, ni tant que le bandeau rend la meme adresse
-      // que celle qui vient d'etre refusee.
-      if (!adresseRefusee.current || fraiche === adresseRefusee.current) return;
+  /**
+   * Ce que la balise video raconte, d'ou que vienne le geste : nos boutons, les
+   * commandes d'Apple en plein ecran, ou le telephone qui met la page en veille.
+   */
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
 
-      if (minuteur.current) clearTimeout(minuteur.current);
-      adresseRefusee.current = null;
-      setReprise(false);
+    let position = element.currentTime;
+    let bougeA = Date.now();
+    let stableDepuis = Date.now();
 
-      const instance = lecteur.current;
+    const surPause = () => {
+      // La fin du flux se signale aussi par une pause, que personne n'a voulue.
+      if (element.ended) return;
+      pauseDepuis.current ??= Date.now();
+    };
 
-      if (instance) {
-        instance.loadSource(fraiche);
-        instance.startLoad();
+    const surLecture = () => {
+      const depuis = pauseDepuis.current;
+      pauseDepuis.current = null;
+      bougeA = Date.now();
+      if (depuis !== null && Date.now() - depuis > PAUSE_LONGUE_MS) {
+        reveiller();
+        rebrancher();
+      }
+    };
+
+    // Sans source, la balise signale une erreur qui n'en est pas une : c'est
+    // l'instant ou l'on debranche l'ancienne adresse.
+    const surErreur = () => {
+      if (element.getAttribute("src")) reprendre();
+    };
+
+    const surveiller = setInterval(() => {
+      const maintenant = Date.now();
+
+      if (element.currentTime !== position) {
+        position = element.currentTime;
+        bougeA = maintenant;
+        // L'image avance de nouveau, sauf pendant qu'une reprise est prevue : ce
+        // sont alors les dernieres secondes de la memoire qui s'ecoulent.
+        if (!minuteur.current) setFigee(false);
+        if (essais.current > 0 && maintenant - stableDepuis > LECTURE_STABLE_MS) {
+          essais.current = 0;
+          setTentatives(0);
+        }
         return;
       }
 
-      // Lecture native : la balise porte la source elle-meme.
-      const element = video.current;
-      if (element) {
-        element.src = fraiche;
-        lancer(element);
+      if (maintenant - bougeA < 2_000) return;
+      stableDepuis = maintenant;
+
+      // Onglet cache ou lecture en pause : une image immobile est normale.
+      if (document.hidden || pauseDepuis.current !== null) {
+        bougeA = maintenant;
+        return;
       }
-    });
-  }, []);
+
+      if (maintenant - bougeA > IMMOBILE_MS) {
+        bougeA = maintenant;
+        reprendre();
+      }
+    }, 1_000);
+
+    element.addEventListener("pause", surPause);
+    element.addEventListener("play", surLecture);
+    element.addEventListener("ended", reprendre);
+    element.addEventListener("error", surErreur);
+
+    return () => {
+      clearInterval(surveiller);
+      element.removeEventListener("pause", surPause);
+      element.removeEventListener("play", surLecture);
+      element.removeEventListener("ended", reprendre);
+      element.removeEventListener("error", surErreur);
+    };
+  }, [rebrancher, reprendre, reveiller]);
 
   // Un minuteur de reprise ne doit pas survivre a la fermeture du lecteur.
   useEffect(
@@ -268,9 +382,14 @@ export default function HlsPlayer({ url }: { url: string }) {
   /** Retour au bord du direct, la ou le flux en est vraiment. */
   const revenirAuDirect = useCallback(() => {
     const element = video.current;
-    if (!element || !element.seekable.length) return;
+    if (!element) return;
 
-    element.currentTime = element.seekable.end(element.seekable.length - 1);
+    // Apres une longue pause, le flux n'a parfois plus rien a proposer. La
+    // lecture est demandee quand meme : c'est elle qui fait rebrancher, et sans
+    // elle le bouton restait sans effet.
+    if (element.seekable.length) {
+      element.currentTime = element.seekable.end(element.seekable.length - 1);
+    }
     lancer(element);
   }, []);
 
@@ -337,6 +456,9 @@ export default function HlsPlayer({ url }: { url: string }) {
     return () => element.removeEventListener("waiting", rattraper);
   }, [auBordDuDirect]);
 
+  const enPanne =
+    figee && (coupee || tentatives >= TENTATIVES_AVANT_MESSAGE);
+
   const habillageBouton =
     "flex size-8 cursor-pointer items-center justify-center rounded-md text-white sm:size-9 transition-[scale,color] duration-200 ease-[var(--ease-out-strong)] hover:text-spanish-accent-2 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spanish-accent-2";
 
@@ -364,41 +486,53 @@ export default function HlsPlayer({ url }: { url: string }) {
         onPlay={() => setEnLecture(true)}
         onPause={() => setEnLecture(false)}
         onLoadedData={() => setPret(true)}
-        onError={() => setErreur(true)}
         className="absolute inset-0 h-full w-full"
       />
 
-      {erreur && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-spanish-bg-dark px-6 text-center">
-          <p className="font-semibold">La diffusion s&apos;est interrompue.</p>
+      {(erreur || enPanne) && (
+        <div
+          role="status"
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-spanish-bg-dark px-6 text-center"
+        >
+          <p className="font-semibold">
+            {coupee
+              ? "La diffusion est coupée pour le moment."
+              : "La diffusion s'est interrompue."}
+          </p>
+          {!erreur && (
+            <p className="text-sm opacity-80">
+              {coupee
+                ? "Si le match n'est pas fini, elle reprendra ici toute seule."
+                : "On essaie de la relancer."}
+            </p>
+          )}
           {/* Reessayer plutot qu'un lien sortant : leur page reclame un mot de
               passe, y envoyer un visiteur ne l'avancerait pas. Le bouton garde
               ses 40 px de haut et son texte en 14 px. */}
-          <Button
-            type="button"
-            variant="spanishGold"
-            onClick={() => {
-              // Le compteur repart de zero : le visiteur qui insiste a droit
-              // aux memes trois reprises automatiques qu'au debut.
-              reprises.current = 0;
-              adresseRefusee.current = null;
-              setErreur(false);
-              setReprise(false);
-              reveiller();
-              setEssai((n) => n + 1);
-            }}
-            className="h-10 text-sm"
-          >
-            Réessayer
-          </Button>
+          {!coupee && (
+            <Button
+              type="button"
+              variant="spanishGold"
+              onClick={() => {
+                essais.current = 0;
+                setTentatives(0);
+                setErreur(false);
+                reveiller();
+                rebrancher();
+              }}
+              className="h-10 text-sm"
+            >
+              Réessayer
+            </Button>
+          )}
         </div>
       )}
 
       {/* Le meme rond tournant sert au premier chargement et a la reprise : dans
           les deux cas l'image n'est pas encore la, et un message d'erreur serait
           faux puisque la lecture est en train de repartir. */}
-      {(!pret || reprise) && !erreur && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center">
+      {(!pret || figee) && !erreur && !enPanne && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <span
             role="status"
             aria-label="Chargement"
