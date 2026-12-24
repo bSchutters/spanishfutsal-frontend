@@ -34,9 +34,12 @@ export function useMesureDuLecteur(video: React.RefObject<HTMLVideoElement | nul
       if (duree >= ATTENTE_MIN_MS) noterUneAttente(duree);
     };
 
-    /** La fin d'une attente qu'aucune image n'a close. */
+    /**
+     * La fin d'une attente qu'aucune image n'a close. Sans direct, c'est le plus
+     * souvent la fin du match : on ne compte pas de coupure. Si le reseau de la
+     * salle avait lache, le retour de l'image la compte (voir surImage).
+     */
     const finirSansImage = () => {
-      // Camera coupee par le club : ce n'est pas un probleme de diffusion.
       if (useLiveStore.getState().live) cloreLAttente();
       else attendDepuis = null;
     };
@@ -54,11 +57,9 @@ export function useMesureDuLecteur(video: React.RefObject<HTMLVideoElement | nul
     };
 
     // Une pause n'est pas une attente : seul ce qui la precede compte.
-    const surPause = () => cloreLAttente();
+    const surPause = () => finirSansImage();
 
     const releve = setInterval(() => {
-      if (!useLiveStore.getState().live) finirSansImage();
-
       if (aJoue && !element.paused && element.seekable.length) {
         const retard = element.seekable.end(element.seekable.length - 1) - element.currentTime;
         if (retard >= 0 && Number.isFinite(retard)) noterLeRetard(retard);

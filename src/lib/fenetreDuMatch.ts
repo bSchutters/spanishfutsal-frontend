@@ -15,6 +15,16 @@ export const FENETRE_AVANT_MS = 15 * 60 * 1000;
 export const FENETRE_APRES_MS = 70 * 60 * 1000;
 
 /**
+ * Jusqu'a quand le lecteur attend le retour de l'image, compte depuis le coup
+ * d'envoi : une heure de match, et cinq minutes si la rencontre a pris du retard.
+ *
+ * La camera du club ne se coupe jamais pendant un match : une image qui disparait
+ * avant cette heure est une perte de reseau, apres c'est la fin. Plus court que la
+ * fenetre du direct, qui, elle, laisse un match en retard se terminer.
+ */
+export const ATTENTE_IMAGE_MS = (60 + 5) * 60 * 1000;
+
+/**
  * L'instant du coup d'envoi, en millisecondes, ou NaN si la fiche est vide.
  * La date et l'heure sont en heure belge (voir fuseau.ts).
  */

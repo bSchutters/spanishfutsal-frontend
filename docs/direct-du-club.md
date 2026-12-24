@@ -49,6 +49,10 @@ pendant la rencontre : l'affluence ne change donc rien a ce que ca coute.
 Elle repond `{"live":false,...}` quand rien ne diffuse, et sinon l'adresse du
 flux, l'affiche de la rencontre et le nombre de spectateurs.
 
+**Le lien de la salle ne se publie pas.** Leur API rend, a qui connait
+l'identifiant, l'adresse signee par laquelle la camera envoie le flux. La route du
+direct ne le donne donc pas au navigateur.
+
 ## Leur API
 
     GET https://cloud.xbotgo.net/api/core/api/live/room/user/task/detail/{roomId}
@@ -74,8 +78,8 @@ Trois choses a savoir :
   leur page, pas la diffusion.
 - **L'adresse HLS est signee et datee.** Elle change a chaque interrogation et
   finit par etre refusee. Le lecteur s'abonne donc a l'adresse fraiche et se
-  rebranche tout seul quand la sienne est refusee, trois fois avant de rendre la
-  main au visiteur.
+  rebranche tout seul quand la sienne est refusee, sans limite d'essais (voir
+  « Les pauses et les coupures »).
 - **Leur liste de lecture ne declare que trois segments**, soit douze secondes.
   hls.js garde toutefois ce qu'il a deja telecharge : sur une diffusion reelle,
   la fenetre de retour observee montait a quarante puis soixante secondes au fil
@@ -109,6 +113,48 @@ demande un nouveau releve a la prochaine diffusion. Un tableau de score ne doit
 donc pas reposer dessus seul. La parade qui marche sans elle reste la plus
 simple : l'operateur regarde le flux et non le terrain, et clique quand il voit
 l'action a l'ecran.
+
+## Le son
+
+Le lecteur du club demarre avec le son : le clic sur « Regarder » l'autorise dans
+la plupart des navigateurs. Quand le navigateur refuse, la lecture part en muet et
+le bouton « Activer le son » s'affiche. La « part de son active » du rapport compte
+donc aussi ceux qui n'ont rien eu a toucher : elle ne se compare pas aux soirees
+d'avant.
+
+## Une connexion lente
+
+La salle ne rend qu'une adresse HLS, dans une seule qualite : 1080p, 30 images par
+seconde, 2,5 Mbit/s (releve dans leur API le 24 decembre 2026, champ `extra` de la
+salle, pour le match de la veille). Le lecteur n'a donc rien vers quoi descendre
+quand le debit manque. Si leur flux proposait plusieurs qualites, hls.js choisirait
+seul.
+
+Le lecteur sait en revanche de quel cote vient le probleme : un morceau qui met
+plus longtemps a arriver qu'a etre regarde, c'est la connexion de la personne, et
+une phrase le lui dit (`src/lib/connexion.ts`). Quand c'est la salle qui n'envoie
+plus rien, les morceaux recus arrivent vite, et la phrase ne sort pas. La lecture
+native d'Apple ne donne pas cette mesure : rien ne s'y affiche.
+
+## Les pauses et les coupures
+
+La camera du club ne se coupe jamais, mi-temps comprise. Il reste deux facons de
+perdre l'image, et le lecteur doit survivre aux deux.
+
+- **Le spectateur met en pause, verrouille son telephone ou change d'onglet.**
+  Au-dela de douze secondes, ce qu'il avait en memoire est perime : la reprise se
+  rebranche a neuf, sur une adresse fraiche, au bord du direct. Tant qu'il est en
+  pause, rien ne repart dans son dos. Si c'est le telephone qui a mis en pause
+  (verrouillage, autre application), le match reprend seul au retour.
+- **Le reseau de la salle lache.** Le lecteur reste ouvert, dit que la diffusion
+  est coupee, et repart seul quand elle revient. Il attend au plus tard jusqu'a
+  soixante-cinq minutes apres le coup d'envoi (`ATTENTE_IMAGE_MS` : une heure de
+  match, cinq minutes de retard). Passe cette heure, une diffusion qui s'arrete
+  est une fin de match et le lecteur se referme aussitot.
+
+Une image immobile douze secondes sans pause declenche aussi un rebranchement :
+un flux peut mourir sans qu'aucune erreur ne le dise. Les essais s'espacent
+jusqu'a dix secondes et ne s'arretent pas tant que le lecteur est ouvert.
 
 ## Le plein ecran
 

@@ -47,9 +47,11 @@ export default function LiveBanner() {
   useEffect(() => {
     let arrete = false;
     let minuteur: ReturnType<typeof setTimeout>;
+    let verifieA = 0;
 
     const verifier = async () => {
       let rappel = RAPPEL_DEFAUT;
+      verifieA = Date.now();
 
       try {
         // Sans `no-store`, le navigateur sert sa propre copie et le bandeau
@@ -78,6 +80,8 @@ export default function LiveBanner() {
                         ? data.viewers
                         : null,
                     match: data.match ?? null,
+                    attendreJusqua:
+                      typeof data.attendreJusqua === "number" ? data.attendreJusqua : null,
                   }
                 : null,
               // Pas encore de diffusion, mais une rencontre a attendre : la
@@ -102,9 +106,19 @@ export default function LiveBanner() {
 
     verifier();
 
+    // Un telephone verrouille fige les minuteurs : au retour, le bandeau
+    // montrait encore l'etat d'avant la mi-temps, ou rien du tout.
+    const surRetour = () => {
+      if (document.hidden || Date.now() - verifieA < RAPPEL_LECTEUR * 1000) return;
+      clearTimeout(minuteur);
+      verifier();
+    };
+    document.addEventListener("visibilitychange", surRetour);
+
     return () => {
       arrete = true;
       clearTimeout(minuteur);
+      document.removeEventListener("visibilitychange", surRetour);
     };
     // `reveil` en dependance : quand le lecteur voit sa source refusee, il
     // l'incremente, l'effet est rejoue, le minuteur en cours est annule et la

@@ -6,7 +6,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { annonceDepuisParametres, ecrireLAnnonce } from '@/lib/annonceDeRetard'
 import { annoncePosee, attenteDuDirect, ETIQUETTES_GENRE, type AnnonceDeRetard } from '@/lib/attenteDuDirect'
 import { extraireSalle, getXbotgoLive } from '@/lib/getXbotgoLive'
-import { coupDEnvoi as kickoff, dansLaFenetre } from '@/lib/fenetreDuMatch'
+import { ATTENTE_IMAGE_MS, coupDEnvoi as kickoff, dansLaFenetre } from '@/lib/fenetreDuMatch'
 import { compterLesSpectateurs } from '@/lib/audience'
 import { cloturerLaDiffusion } from '@/lib/rapportDeDiffusion'
 import { extractVideoId, getBroadcastById, getViewers, getYoutubeLive } from '@/lib/getYoutubeLive'
@@ -315,7 +315,9 @@ export async function GET() {
       return NextResponse.json(
         {
           live: true,
-          url: current.liveLink || reglages.salle,
+          // Pas le lien de la salle : le lecteur ne s'en sert pas, et leur API
+          // rend a qui le connait l'adresse par laquelle la camera envoie.
+          url: '',
           hlsUrl: diffusion.hlsUrl,
           videoId: null,
           // Nos spectateurs, et non les leurs : leur compteur decrit les gens
@@ -323,6 +325,8 @@ export async function GET() {
           viewers: await compterLesSpectateurs(current.id),
           source: 'xbotgo',
           match: affiche,
+          // Passe cette heure, une image qui disparait est une fin de match.
+          attendreJusqua: coupDEnvoi + ATTENTE_IMAGE_MS,
           nextCheckIn: RAPPEL_PENDANT,
         },
         { headers: CACHE_DIRECT }
