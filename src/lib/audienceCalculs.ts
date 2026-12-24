@@ -16,7 +16,7 @@ import { BATTEMENT_S } from "./battement";
  * dernier signe couvre le battement qui le suit, et sans cette addition une
  * presence d'un seul signe durerait zero.
  */
-const finReelle = (trace: Trace) =>
+export const finReelle = (trace: Trace) =>
   Date.parse(trace.fin) + (trace.parti ? 0 : BATTEMENT_S * 1000);
 
 const dureeDe = (trace: Trace) => finReelle(trace) - Date.parse(trace.debut);
@@ -72,7 +72,7 @@ type Personne = {
  * L'identite peut arriver en cours de match : elle vaut alors pour toutes les
  * presences du meme onglet, y compris celles d'avant.
  */
-function cleDePersonne(
+export function cleDePersonne(
   traces: Pick<Trace, "visiteur" | "durable">[],
 ): (trace: Pick<Trace, "visiteur">) => string {
   const identites = new Map<string, string>();

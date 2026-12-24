@@ -2,6 +2,7 @@ import BandeauMesure from "@/components/layout/bandeau-mesure";
 import Footer from "@/components/layout/footer";
 import LiveDialog from "@/components/live/live-dialog";
 import LiveSpacer from "@/components/live/live-spacer";
+import SuiviDuDirect from "@/components/live/suivi-du-direct";
 import Nav from "@/components/layout/nav";
 import SchemaMarkup from "@/components/schema-markup";
 import { Toaster } from "@/components/ui/sonner";
@@ -10,6 +11,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 
+import { COOKIE_REPONSE } from "@/lib/cookiesDeMesure";
 import { CLE_ACCORD } from "@/lib/identiteDurable";
 import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
@@ -22,7 +24,8 @@ import { OG_IMAGE, SITE_URL } from "@/lib/site";
  * page. Le stockage peut etre refuse (navigation privee stricte) : on ne fait
  * alors rien, et le bandeau s'affiche, ce qui est le comportement honnete.
  */
-const SCRIPT_BANDEAU = `try{var r=localStorage.getItem(${JSON.stringify(CLE_ACCORD)});if(r==="oui"||r==="non")document.documentElement.classList.add("mesure-lue")}catch(e){}`;
+// Le cookie en second : Safari vide le stockage au bout de sept jours.
+const SCRIPT_BANDEAU = `(function(){var r=null;try{r=localStorage.getItem(${JSON.stringify(CLE_ACCORD)})}catch(e){}try{if(!r)r=(document.cookie.match(/(?:^|; )${COOKIE_REPONSE}=(oui|non)/)||[])[1]}catch(e){}if(r==="oui"||r==="non")document.documentElement.classList.add("mesure-lue")})()`;
 
 /**
  * Statistiques de visites, servies par Umami depuis stats.sbryan.be. Ni cookie,
@@ -182,6 +185,7 @@ export default function AppLayout({
         <Toaster />
         <Footer />
         <LiveDialog />
+        <SuiviDuDirect />
         <BandeauMesure />
         <Script
           src={UMAMI_SCRIPT}

@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { enregistrerBattement, enregistrerDepart } from '@/lib/audience'
-import { essaiDuDirect, matchDEssaiActif } from '@/lib/essaiDuDirect'
-import { dansLaFenetre } from '@/lib/fenetreDuMatch'
-import { getMatchs } from '@/lib/getMatchs'
 import { adresseIp, verifierLimite, type Limite } from '@/hub/limiteur'
 import { getPayloadClient } from '@/lib/payload'
+import { refusDeMesure } from '@/lib/rencontreMesurable'
 
 export const dynamic = 'force-dynamic'
 
@@ -76,18 +74,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Requete invalide' }, { status: 400 })
     }
 
-    // Le match d'essai n'est pas dans la liste publique : pendant un essai, et
-    // seulement alors, il est accepte par ici.
-    const match =
-      (await getMatchs()).find((m) => m.id === matchId) ??
-      ((await matchDEssaiActif())?.id === matchId ? await matchDEssaiActif() : undefined)
-    if (!match) {
-      return NextResponse.json({ error: 'Rencontre inconnue' }, { status: 404 })
-    }
-
-    if (!dansLaFenetre(match, Date.now()) && !(await horsFenetreAutorise())) {
-      return NextResponse.json({ error: 'Hors fenetre' }, { status: 409 })
-    }
+    const refus = await refusDeMesure(matchId)
+    if (refus) return NextResponse.json({ error: refus.erreur }, { status: refus.statut })
 
     const ip = await adresseIp()
     await enregistrerBattement(matchId, visiteur, mesures, async () => {
@@ -109,31 +97,5 @@ export async function POST(request: NextRequest) {
     // son match, le compteur se rattrapera au suivant.
     console.error('Battement non enregistre :', error)
     return NextResponse.json({ ok: false }, { status: 200 })
-  }
-}
-
-/**
- * La case des parametres, lue seulement hors fenetre.
- *
- * Elle sert aux essais sur place, ou le comptage doit marcher comme un soir de
- * match. En fenetre, la question ne se pose pas : c'est ce qui evite une lecture
- * des parametres a chaque battement de chaque spectateur.
- */
-async function horsFenetreAutorise(): Promise<boolean> {
-  // Le meme essai du direct que la route du direct, salle ou flux public, en
-  // developpement seulement : sans lui, le compteur resterait a zero pendant
-  // qu'on eprouve le lecteur.
-  if (await essaiDuDirect()) return true
-
-  return verificationForcee()
-}
-
-async function verificationForcee(): Promise<boolean> {
-  try {
-    const payload = await getPayloadClient()
-    const parametres = await payload.findGlobal({ slug: 'settings' })
-    return Boolean(parametres?.force_live_check)
-  } catch {
-    return false
   }
 }

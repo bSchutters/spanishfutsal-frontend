@@ -2,10 +2,16 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 
+import LiensAPartager from "@/components/hub/direct/liens-a-partager";
+import MomentsDuMatch from "@/components/hub/direct/moments-du-match";
 import { EnTetePage, LIGNE_LIEN, Panneau, Vide } from "@/components/hub/mise-en-page";
 import { formaterDateCourte, formaterHeure } from "@/hub/dates";
-import { listerLesDiffusions, type Diffusion } from "@/hub/direct/donnees";
+import type { Fidelite } from "@/hub/direct/analyses";
+import { rencontreAAnnoncer } from "@/hub/direct/annonce";
+import { lireLaFidelite, listerLesDiffusions, listerLesMoments, type Diffusion } from "@/hub/direct/donnees";
+import { peutEditer } from "@/hub/droits";
 import { exigerModule } from "@/hub/session";
+import { FENETRE_AVANT_MS } from "@/lib/fenetreDuMatch";
 
 export const metadata: Metadata = { title: "Direct" };
 
@@ -16,7 +22,7 @@ export const metadata: Metadata = { title: "Direct" };
  * personnes en tout, et combien au meilleur moment. Le reste est dans le
  * detail, pour qui veut savoir.
  */
-function Ligne({ diffusion }: { diffusion: Diffusion }) {
+function Ligne({ diffusion, habitues }: { diffusion: Diffusion; habitues: number }) {
   return (
     <li>
       <Link
@@ -52,6 +58,7 @@ function Ligne({ diffusion }: { diffusion: Diffusion }) {
             {diffusion.dureeMoyenne > 0
               ? ` · ${diffusion.dureeMoyenne.toLocaleString("fr-BE")} min en moyenne`
               : ""}
+            {habitues > 0 ? ` · ${habitues} déjà venu${habitues > 1 ? "s" : ""}` : ""}
           </span>
         </span>
 
@@ -73,10 +80,45 @@ function Ligne({ diffusion }: { diffusion: Diffusion }) {
   );
 }
 
+/** Qui revient d'un direct a l'autre, parmi ceux qu'on sait reconnaitre. */
+function PanneauFidelite({ fidelite }: { fidelite: Fidelite }) {
+  const lignes: [string, number][] = [
+    ["Venus une seule fois", fidelite.uneFois],
+    ["Venus deux fois", fidelite.deuxFois],
+    ["Venus trois fois ou plus", fidelite.troisFoisEtPlus],
+    ["Habitués absents des trois derniers directs", fidelite.perdus],
+  ];
+
+  return (
+    <Panneau
+      titre="Fidélité"
+      description={`Sur ${fidelite.reconnus.toLocaleString("fr-BE")} personnes qui ont accepté d'être reconnues.`}
+    >
+      <ul className="divide-y divide-border">
+        {lignes.map(([libelle, valeur]) => (
+          <li key={libelle} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1 text-sm">{libelle}</span>
+            <span className="shrink-0 text-sm font-medium tabular-nums">{valeur.toLocaleString("fr-BE")}</span>
+          </li>
+        ))}
+      </ul>
+    </Panneau>
+  );
+}
+
 /** Les diffusions passees et ce qu'elles ont rassemble. */
 export default async function PageDirect() {
-  await exigerModule("live");
+  const { user } = await exigerModule("live");
   const diffusions = await listerLesDiffusions();
+  const fidelite = await lireLaFidelite(diffusions);
+
+  // Le match en cours, pour noter les buts et la mi-temps au moment ou ils
+  // arrivent.
+  const edition = peutEditer(user, "live");
+  const rencontre = edition ? await rencontreAAnnoncer() : null;
+  // eslint-disable-next-line react-hooks/purity -- rendu une fois par requete, sur le serveur
+  const commence = rencontre && Date.now() >= Date.parse(rencontre.debut) - FENETRE_AVANT_MS;
+  const moments = rencontre && commence ? await listerLesMoments(rencontre.id) : [];
 
   return (
     <>
@@ -84,6 +126,16 @@ export default async function PageDirect() {
         titre="Direct"
         description="Ce que chaque diffusion a rassemblé, soirée par soirée."
       />
+
+      {rencontre && commence ? (
+        <MomentsDuMatch
+          matchId={rencontre.id}
+          affiche={rencontre.affiche}
+          moments={moments}
+          edition
+          enCours
+        />
+      ) : null}
 
       <Panneau
         titre="Diffusions"
@@ -96,7 +148,11 @@ export default async function PageDirect() {
         {diffusions.length ? (
           <ul className="divide-y divide-border">
             {diffusions.map((diffusion) => (
-              <Ligne key={diffusion.id} diffusion={diffusion} />
+              <Ligne
+                key={diffusion.id}
+                diffusion={diffusion}
+                habitues={diffusion.matchId === null ? 0 : (fidelite.parDiffusion.get(diffusion.matchId)?.habitues ?? 0)}
+              />
             ))}
           </ul>
         ) : (
@@ -106,6 +162,11 @@ export default async function PageDirect() {
           </Vide>
         )}
       </Panneau>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {fidelite.reconnus ? <PanneauFidelite fidelite={fidelite} /> : null}
+        <LiensAPartager />
+      </div>
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 
 import {
   ChartContainer,
@@ -25,10 +25,13 @@ const CONFIG = {
 export default function CourbeAudience({
   courbe,
   debut,
+  reperes = [],
 }: {
   courbe: number[];
   /** Heure du premier spectateur, pour dater l'axe. */
   debut: string | null;
+  /** Les moments du match, poses en traits verticaux. */
+  reperes?: { instant: string; libelle: string }[];
 }) {
   const depart = debut ? new Date(debut).getTime() : null;
 
@@ -42,6 +45,15 @@ export default function CourbeAudience({
     });
   };
 
+  // L'axe est fait de minutes nommees par leur heure : un trait se pose donc sur
+  // la minute qui contient son instant, et rien hors de la courbe.
+  const traits =
+    depart === null
+      ? []
+      : reperes
+          .map((r) => ({ ...r, minute: Math.floor((Date.parse(r.instant) - depart) / 60_000) }))
+          .filter((r) => r.minute >= 0 && r.minute < courbe.length);
+
   const points = courbe.map((presents, minute) => ({
     minute,
     heure: heureDe(minute),
@@ -54,7 +66,7 @@ export default function CourbeAudience({
 
   return (
     <ChartContainer config={CONFIG} className="h-56 w-full">
-      <AreaChart data={points} margin={{ left: 4, right: 12, top: 8 }}>
+      <AreaChart data={points} margin={{ left: 4, right: 12, top: traits.length ? 20 : 8 }}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="heure"
@@ -83,6 +95,15 @@ export default function CourbeAudience({
           stroke="var(--color-presents)"
           strokeWidth={2}
         />
+        {traits.map((trait) => (
+          <ReferenceLine
+            key={`${trait.libelle}-${trait.instant}`}
+            x={heureDe(trait.minute)}
+            stroke="var(--muted-foreground)"
+            strokeDasharray="3 3"
+            label={{ value: trait.libelle, position: "top", fontSize: 10, fill: "var(--muted-foreground)" }}
+          />
+        ))}
       </AreaChart>
     </ChartContainer>
   );

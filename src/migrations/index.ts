@@ -31,6 +31,7 @@ import * as migration_20261211_142543_live_annonce_retard from './20261211_14254
 import * as migration_20261211_152102_live_annonce_genre from './20261211_152102_live_annonce_genre';
 import * as migration_20261212_095737_matchs_buts_sans_auteur from './20261212_095737_matchs_buts_sans_auteur';
 import * as migration_20261212_132351_payload_3_90 from './20261212_132351_payload_3_90';
+import * as migration_20261224_110925_live_parcours_et_moments from './20261224_110925_live_parcours_et_moments';
 
 export const migrations = [
   {
@@ -196,6 +197,11 @@ export const migrations = [
   {
     up: migration_20261212_132351_payload_3_90.up,
     down: migration_20261212_132351_payload_3_90.down,
-    name: '20261212_132351_payload_3_90'
+    name: '20261212_132351_payload_3_90',
+  },
+  {
+    up: migration_20261224_110925_live_parcours_et_moments.up,
+    down: migration_20261224_110925_live_parcours_et_moments.down,
+    name: '20261224_110925_live_parcours_et_moments'
   },
 ];

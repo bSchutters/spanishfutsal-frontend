@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { usePleinEcranDeSecours } from "@/hooks/usePleinEcranDeSecours";
 import { useBattementAudience } from "@/hooks/useBattementAudience";
 import { useEcranAllume } from "@/hooks/useEcranAllume";
+import { useMesureDuLecteur } from "@/hooks/useMesureDuLecteur";
 import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/useLiveStore";
 import { PointDirect } from "./point-direct";
@@ -130,6 +131,7 @@ export default function HlsPlayer({ url }: { url: string }) {
     },
     video,
   );
+  useMesureDuLecteur(video);
 
   // L'adresse change a chaque verification du bandeau, parce qu'elle est signee.
   // Elle est suivie dans une reference et non dans les dependances d'un effet :

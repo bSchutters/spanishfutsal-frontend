@@ -19,6 +19,7 @@ export type Provenance =
   | "interne";
 
 const CLE = "uda-provenance";
+const CLE_CAMPAGNE = "uda-campagne";
 
 const FAMILLES: [RegExp, Provenance][] = [
   [/(^|\.)(facebook\.com|fb\.com|fb\.me|m\.facebook\.com)$/, "facebook"],
@@ -69,8 +70,36 @@ const lire = (): Provenance =>
     navigator.userAgent,
   );
 
+/**
+ * Le lien precis qui a amene la visite : `?de=story`, ou l'etiquette
+ * `utm_campaign` d'une publication. Un mot choisi par le club, jamais une
+ * adresse.
+ */
+export function campagneDe(recherche: string): string | null {
+  const parametres = new URLSearchParams(recherche);
+  const brute = parametres.get("de") ?? parametres.get("utm_campaign") ?? "";
+  const propre = brute.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return propre || null;
+}
+
+export function campagne(): string | null {
+  try {
+    return sessionStorage.getItem(CLE_CAMPAGNE);
+  } catch {
+    return null;
+  }
+}
+
 /** A appeler une fois par page, le plus tot possible. */
 export function noterLaProvenance(): void {
+  try {
+    // Le dernier lien suivi l'emporte : c'est lui qui a amene la personne.
+    const lien = campagneDe(location.search);
+    if (lien) sessionStorage.setItem(CLE_CAMPAGNE, lien);
+  } catch {
+    // Stockage refuse : la visite n'aura pas de lien connu.
+  }
+
   try {
     if (sessionStorage.getItem(CLE)) return;
 

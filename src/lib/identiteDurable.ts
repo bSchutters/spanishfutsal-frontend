@@ -19,12 +19,20 @@
  * personne ne peut remonter de lui a quelqu'un.
  */
 
+import {
+  COOKIE_REPONSE,
+  COOKIE_VISITEUR,
+  lireUnCookie,
+  NUMERO_VALIDE,
+} from "./cookiesDeMesure";
+
 /**
  * Exportee : le gabarit pose un script qui lit cette cle avant le premier
  * rendu, pour masquer le bandeau chez ceux qui l'ont deja ferme.
  */
 export const CLE_ACCORD = "uda-mesure-lue";
 const CLE_IDENTITE = "uda-visiteur-durable";
+const CLE_RENOUVELEE = "uda-mesure-renouvelee";
 
 /** Deux mots de base 36, assez larges pour ne jamais se rencontrer. */
 function tirerUnNumero(): string {
@@ -53,14 +61,31 @@ function prevenirLesAbonnes(): void {
   for (const rappel of ecouteurs) rappel();
 }
 
+/**
+ * Lit une valeur dans le stockage du navigateur, sinon dans le cookie pose par
+ * le serveur. Safari vide le premier au bout de sept jours sans visite, le
+ * second reste (voir cookiesDeMesure.ts).
+ */
+function lire(cle: string, cookie: string): string | null {
+  try {
+    const locale = localStorage.getItem(cle);
+    if (locale) return locale;
+  } catch {
+    // Stockage refuse : le cookie peut encore repondre.
+  }
+
+  try {
+    return lireUnCookie(document.cookie, cookie);
+  } catch {
+    return null;
+  }
+}
+
+const reponse = () => lire(CLE_ACCORD, COOKIE_REPONSE);
+
 /** La personne a-t-elle accepte la mesure sur cet appareil ? */
 export function accordDonne(): boolean {
-  try {
-    return localStorage.getItem(CLE_ACCORD) === "oui";
-  } catch {
-    // Stockage refuse : on considere que non, et le site compte en anonyme.
-    return false;
-  }
+  return reponse() === "oui";
 }
 
 /**
@@ -69,12 +94,31 @@ export function accordDonne(): boolean {
  * rendu (voir app/(app)/layout.tsx).
  */
 export function reponseDonnee(): boolean {
+  const donnee = reponse();
+  return donnee === "oui" || donnee === "non";
+}
+
+/** Ecrit dans le stockage du navigateur, sans se plaindre s'il est refuse. */
+function retenir(accord: "oui" | "non", numero: string | null): void {
   try {
-    const reponse = localStorage.getItem(CLE_ACCORD);
-    return reponse === "oui" || reponse === "non";
+    localStorage.setItem(CLE_ACCORD, accord);
+    if (numero) localStorage.setItem(CLE_IDENTITE, numero);
+    else localStorage.removeItem(CLE_IDENTITE);
   } catch {
-    return false;
+    // Le cookie prend le relais.
   }
+}
+
+/** Demande au serveur de poser les memes valeurs en cookie. */
+function confierAuServeur(accord: "oui" | "non", numero: string | null): void {
+  fetch("/api/mesure", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reponse: accord, numero }),
+    keepalive: true,
+  }).catch(() => {
+    // Hors ligne : la prochaine visite recommencera.
+  });
 }
 
 /**
@@ -83,37 +127,51 @@ export function reponseDonnee(): boolean {
  * onglet, comme avant toute reponse.
  */
 export function refuserLAccord(): void {
-  try {
-    localStorage.setItem(CLE_ACCORD, "non");
-    localStorage.removeItem(CLE_IDENTITE);
-  } catch {
-    // Sans stockage, rien n'a pu etre ecrit non plus : le refus est deja effectif.
-  }
-
+  retenir("non", null);
+  // Tout de suite, sans attendre le serveur.
+  document.cookie = `${COOKIE_VISITEUR}=; path=/; max-age=0`;
+  confierAuServeur("non", null);
   prevenirLesAbonnes();
 }
 
 /** Retient l'accord et cree l'identite, dans cet ordre et pas avant. */
 export function donnerLAccord(): void {
+  const numero = numeroConnu() ?? tirerUnNumero();
+  retenir("oui", numero);
+  confierAuServeur("oui", numero);
+  prevenirLesAbonnes();
+}
+
+function numeroConnu(): string | null {
+  const numero = lire(CLE_IDENTITE, COOKIE_VISITEUR);
+  return numero && NUMERO_VALIDE.test(numero) ? numero : null;
+}
+
+/**
+ * Renouvelle la reponse deja donnee, une fois par onglet.
+ *
+ * Remet en place ce que Safari a efface, repousse l'expiration du cookie, et le
+ * pose chez ceux qui avaient repondu avant qu'il n'existe. Ne fait rien tant que
+ * la personne n'a pas repondu.
+ */
+export function renouvelerLaReponse(): void {
   try {
-    localStorage.setItem(CLE_ACCORD, "oui");
-    if (!localStorage.getItem(CLE_IDENTITE)) {
-      localStorage.setItem(CLE_IDENTITE, tirerUnNumero());
-    }
+    if (sessionStorage.getItem(CLE_RENOUVELEE)) return;
+    sessionStorage.setItem(CLE_RENOUVELEE, "1");
   } catch {
-    // Sans stockage, la personne ne sera simplement pas reconnue la prochaine
-    // fois. Le bandeau reapparaitra, ce qui est le comportement honnete.
+    // Sans stockage de session, on renouvelle a chaque page : sans consequence.
   }
 
-  prevenirLesAbonnes();
+  if (accordDonne()) {
+    const numero = numeroConnu() ?? tirerUnNumero();
+    retenir("oui", numero);
+    confierAuServeur("oui", numero);
+  } else if (reponseDonnee()) {
+    confierAuServeur("non", null);
+  }
 }
 
 /** L'identite durable, ou null tant que la personne n'a pas accepte. */
 export function identiteDurable(): string | null {
-  try {
-    if (!accordDonne()) return null;
-    return localStorage.getItem(CLE_IDENTITE);
-  } catch {
-    return null;
-  }
+  return accordDonne() ? numeroConnu() : null;
 }

@@ -4,15 +4,20 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import CourbeAudience from "@/components/hub/direct/courbe-audience";
+import MomentsDuMatch from "@/components/hub/direct/moments-du-match";
 import { EnTetePage, Panneau, Vide } from "@/components/hub/mise-en-page";
 import { Button } from "@/components/ui/button";
 import { formaterDate, formaterHeure } from "@/hub/dates";
+import { bilanDeLaMiTemps, resumerLeParcours } from "@/hub/direct/analyses";
 import {
   evolution,
+  lireLaSoiree,
   listerLesDiffusions,
   precedente,
   type Diffusion,
 } from "@/hub/direct/donnees";
+import type { GenreMoment } from "@/hub/direct/moments";
+import { peutEditer } from "@/hub/droits";
 import { exigerModule } from "@/hub/session";
 
 export const metadata: Metadata = { title: "Diffusion" };
@@ -28,6 +33,17 @@ const LIBELLES: Record<string, string> = {
   tablette: "tablette",
   ordinateur: "ordinateur",
 };
+
+/** Assez court pour tenir au-dessus de la courbe, sur un telephone. */
+const REPERES: Record<GenreMoment, string> = {
+  but_pour: "But",
+  but_contre: "Encaissé",
+  mi_temps: "MT",
+  reprise: "Reprise",
+  fin: "Fin",
+};
+
+const CONNEXIONS: Record<string, string> = { wifi: "Wifi", cellular: "Réseau mobile" };
 
 const nombre = (valeur: number) => valeur.toLocaleString("fr-BE");
 
@@ -92,6 +108,23 @@ function Repartition({ compte }: { compte: Record<string, number> }) {
   );
 }
 
+/** Des lignes libelle et valeur. */
+function Mesures({ lignes }: { lignes: [string, string][] }) {
+  return (
+    <ul className="divide-y divide-border">
+      {lignes.map(([libelle, valeur]) => (
+        <li key={libelle} className="flex items-center gap-3 px-4 py-2.5">
+          <span className="min-w-0 flex-1 text-sm">{libelle}</span>
+          <span className="shrink-0 text-sm font-medium tabular-nums">{valeur}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const part = (valeur: number, total: number) =>
+  total ? `${nombre(valeur)} (${Math.round((valeur / total) * 100)} %)` : nombre(valeur);
+
 function Paliers({ diffusion }: { diffusion: Diffusion }) {
   const r = diffusion.detail.retention ?? {};
 
@@ -129,7 +162,7 @@ export default async function PageDiffusion({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await exigerModule("live");
+  const { user } = await exigerModule("live");
 
   const { id } = await params;
   const diffusions = await listerLesDiffusions();
@@ -139,6 +172,24 @@ export default async function PageDiffusion({
 
   const avant = precedente(diffusions, diffusion);
   const detail = diffusion.detail;
+
+  const soiree = diffusion.matchId === null ? null : await lireLaSoiree(diffusion.matchId);
+  const parcours = soiree ? resumerLeParcours(soiree.parcours) : null;
+  const momentDe = (genre: GenreMoment) => soiree?.moments.find((m) => m.genre === genre)?.instant;
+  const pause = momentDe("mi_temps");
+  const reprise = momentDe("reprise");
+  const miTemps =
+    soiree && pause && reprise
+      ? bilanDeLaMiTemps(soiree.traces, soiree.parcours, Date.parse(pause), Date.parse(reprise))
+      : null;
+
+  const reperes = [
+    ...(soiree?.coupDEnvoi ? [{ instant: soiree.coupDEnvoi, libelle: "Envoi" }] : []),
+    ...(soiree?.moments ?? []).map((m) => ({ instant: m.instant, libelle: REPERES[m.genre] })),
+  ];
+
+  const parmi = parcours ? `Parmi les ${nombre(parcours.reconnus)} visiteurs qui ont accepté la mesure.` : undefined;
+  const aDesLignes = (compte: Record<string, number>) => Object.keys(compte).length > 0;
 
   const quand = diffusion.debut
     ? `${formaterDate(diffusion.debut)}, de ${formaterHeure(diffusion.debut)}${
@@ -211,14 +262,56 @@ export default async function PageDiffusion({
       >
         {diffusion.courbe.length > 1 ? (
           <div className="px-2 py-4 sm:px-4">
-            <CourbeAudience courbe={diffusion.courbe} debut={diffusion.debut} />
+            <CourbeAudience courbe={diffusion.courbe} debut={diffusion.debut} reperes={reperes} />
           </div>
         ) : (
           <Vide>La diffusion a été trop courte pour dessiner une courbe.</Vide>
         )}
       </Panneau>
 
+      {soiree && diffusion.matchId !== null ? (
+        <MomentsDuMatch
+          matchId={diffusion.matchId}
+          moments={soiree.moments}
+          edition={peutEditer(user, "live")}
+        />
+      ) : null}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {parcours ? (
+          <Panneau
+            titre="Du bandeau à l'image"
+            description="Pendant que le direct était affiché sur le site."
+          >
+            <Mesures
+              lignes={[
+                ["Ont vu le bandeau", nombre(parcours.vus)],
+                ["Ont cliqué sur Regarder", part(parcours.clics, parcours.vus)],
+                ["Ont eu l'image", part(parcours.images, parcours.clics)],
+                ["Attente avant l'image", parcours.delai === null ? "inconnue" : `${nombre(Math.round(parcours.delai * 10) / 10)} s`],
+              ]}
+            />
+          </Panneau>
+        ) : null}
+
+        <Panneau titre="La mi-temps">
+          {miTemps ? (
+            <Mesures
+              lignes={[
+                ["Présents juste avant", nombre(miTemps.avant)],
+                ["Restés ou revenus", part(miTemps.restes, miTemps.avant)],
+                ["Partis pour de bon", part(miTemps.partis, miTemps.avant)],
+                ["Nouveaux en seconde période", nombre(miTemps.nouveaux)],
+                ...(parcours
+                  ? ([["Ont cliqué sans jamais avoir l'image", nombre(miTemps.bloques)]] as [string, string][])
+                  : []),
+              ]}
+            />
+          ) : (
+            <Vide>Notez l&apos;heure de la mi-temps et de la reprise pour voir qui est revenu.</Vide>
+          )}
+        </Panneau>
+
         <Panneau titre="Combien sont restés">
           <Paliers diffusion={diffusion} />
         </Panneau>
@@ -253,6 +346,30 @@ export default async function PageDiffusion({
                 {detail.partSansCoupure ?? 0} %
               </span>
             </li>
+            {parcours ? (
+              <>
+                <li className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 text-sm">Temps coupé par personne</span>
+                  <span className="shrink-0 text-sm font-medium tabular-nums">
+                    {nombre(Math.round(parcours.attente))} s
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 text-sm">Coupés plus de 10 secondes</span>
+                  <span className="shrink-0 text-sm font-medium tabular-nums">
+                    {part(parcours.avecPanne, parcours.images)}
+                  </span>
+                </li>
+                {parcours.retard !== null ? (
+                  <li className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1 text-sm">Retard du lecteur sur le flux</span>
+                    <span className="shrink-0 text-sm font-medium tabular-nums">
+                      {nombre(Math.round(parcours.retard))} s
+                    </span>
+                  </li>
+                ) : null}
+              </>
+            ) : null}
             <li className="flex items-center gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1 text-sm">
                 Coupures par personne
@@ -263,6 +380,46 @@ export default async function PageDiffusion({
             </li>
           </ul>
         </Panneau>
+
+        {parcours && aDesLignes(parcours.sansImage) ? (
+          <Panneau titre="Ceux qui n'ont jamais eu l'image" description="Leur appareil, quand il est connu.">
+            <Repartition compte={parcours.sansImage} />
+          </Panneau>
+        ) : null}
+
+        {parcours && aDesLignes(parcours.systemes) ? (
+          <Panneau titre="Avec quel appareil" description={parmi}>
+            <Repartition compte={parcours.systemes} />
+          </Panneau>
+        ) : null}
+
+        {parcours && aDesLignes(parcours.navigateurs) ? (
+          <Panneau titre="Avec quel navigateur" description={parmi}>
+            <Repartition compte={parcours.navigateurs} />
+          </Panneau>
+        ) : null}
+
+        {parcours && aDesLignes(parcours.connexions) ? (
+          <Panneau titre="Avec quelle connexion" description="Seuls certains téléphones Android le disent.">
+            <Repartition
+              compte={Object.fromEntries(
+                Object.entries(parcours.connexions).map(([cle, n]) => [CONNEXIONS[cle] ?? cle, n]),
+              )}
+            />
+          </Panneau>
+        ) : null}
+
+        {parcours && aDesLignes(parcours.villes) ? (
+          <Panneau titre="D'où ils regardaient" description="Ville approximative, souvent fausse sur réseau mobile.">
+            <Repartition compte={parcours.villes} />
+          </Panneau>
+        ) : null}
+
+        {parcours && aDesLignes(parcours.liens) ? (
+          <Panneau titre="Par quel lien" description={parmi}>
+            <Repartition compte={parcours.liens} />
+          </Panneau>
+        ) : null}
       </div>
     </>
   );
