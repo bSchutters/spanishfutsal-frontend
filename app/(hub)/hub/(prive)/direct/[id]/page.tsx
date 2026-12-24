@@ -174,8 +174,10 @@ export default async function PageDiffusion({
             valeur={nombre(diffusion.pointe)}
             libelle="En même temps"
             precision={
-              typeof detail.minutePointe === "number"
-                ? `au plus fort, ${detail.minutePointe + 1}${detail.minutePointe === 0 ? "re" : "e"} minute`
+              // L'heure et non « la 17e minute » : la minute se comptait depuis
+              // le premier spectateur, et se lisait comme celle du match.
+              typeof detail.minutePointe === "number" && diffusion.debut
+                ? `au plus fort, à ${formaterHeure(new Date(Date.parse(diffusion.debut) + detail.minutePointe * 60_000).toISOString())}`
                 : undefined
             }
             ecart={avant ? evolution(avant.pointe, diffusion.pointe) : null}
@@ -205,7 +207,7 @@ export default async function PageDiffusion({
 
       <Panneau
         titre="La soirée"
-        description="Le nombre de personnes présentes, minute par minute."
+        description="Le plus grand nombre de personnes présentes à chaque minute."
       >
         {diffusion.courbe.length > 1 ? (
           <div className="px-2 py-4 sm:px-4">

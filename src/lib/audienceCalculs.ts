@@ -10,15 +10,16 @@ import { BATTEMENT_S } from "./battement";
  */
 
 /**
- * La duree d'un intervalle de presence.
+ * L'instant ou une presence s'arrete vraiment.
  *
- * L'ecart entre le premier et le dernier signe, plus un battement : le dernier
- * signe couvre les quarante-cinq secondes qui le suivent, et sans cette addition
- * une presence d'un seul signe durerait zero. Le compte est juste a un battement
- * pres, ce qui est la precision de la mesure elle-meme.
+ * Un depart annonce est date a la seconde : rien a ajouter. Sans annonce, le
+ * dernier signe couvre le battement qui le suit, et sans cette addition une
+ * presence d'un seul signe durerait zero.
  */
-const dureeDe = (trace: Trace) =>
-  Date.parse(trace.fin) - Date.parse(trace.debut) + BATTEMENT_S * 1000;
+const finReelle = (trace: Trace) =>
+  Date.parse(trace.fin) + (trace.parti ? 0 : BATTEMENT_S * 1000);
+
+const dureeDe = (trace: Trace) => finReelle(trace) - Date.parse(trace.debut);
 
 export type Trace = {
   id: number | string;
@@ -26,6 +27,8 @@ export type Trace = {
   visiteur: string;
   debut: string;
   fin: string;
+  /** Le depart a ete annonce : `fin` est alors l'heure exacte du depart. */
+  parti?: boolean | null;
   mobile?: boolean | null;
   /** Largeur d'ecran arrondie a la centaine. */
   largeur?: number | null;
@@ -57,17 +60,49 @@ type Personne = {
   durable: string | null;
 };
 
+/**
+ * Rend, pour une trace, la cle de la personne derriere elle.
+ *
+ * L'identifiant de session change a chaque nouvel onglet : quelqu'un qui ferme
+ * le site et revient par le lien d'Instagram comptait pour deux. Quand la
+ * personne a accepte d'etre reconnue, son identite durable les reunit. Les
+ * autres restent comptees par onglet, faute de pouvoir faire mieux sans leur
+ * accord.
+ *
+ * L'identite peut arriver en cours de match : elle vaut alors pour toutes les
+ * presences du meme onglet, y compris celles d'avant.
+ */
+function cleDePersonne(
+  traces: Pick<Trace, "visiteur" | "durable">[],
+): (trace: Pick<Trace, "visiteur">) => string {
+  const identites = new Map<string, string>();
+
+  for (const { visiteur, durable } of traces) {
+    if (durable) identites.set(visiteur, `durable:${durable}`);
+  }
+
+  return ({ visiteur }) => identites.get(visiteur) ?? `onglet:${visiteur}`;
+}
+
+/** Combien de personnes differentes derriere ces traces. */
+export function compterLesPersonnes(
+  traces: Pick<Trace, "visiteur" | "durable">[],
+): number {
+  return new Set(traces.map(cleDePersonne(traces))).size;
+}
+
 /** Regroupe les presences par personne. */
 function parPersonne(traces: Trace[]): Personne[] {
   const gens = new Map<string, Personne>();
+  const cle = cleDePersonne(traces);
 
   for (const trace of traces) {
     const debut = Date.parse(trace.debut);
-    const fin = Date.parse(trace.fin);
-    const deja = gens.get(trace.visiteur);
+    const fin = finReelle(trace);
+    const deja = gens.get(cle(trace));
 
     if (!deja) {
-      gens.set(trace.visiteur, {
+      gens.set(cle(trace), {
         visionne: dureeDe(trace),
         arrivee: debut,
         depart: fin,
@@ -173,7 +208,7 @@ export type Rapport = {
     quinze: number;
     trente: number;
     quarantecinq: number;
-    /** Encore presentes a la derniere minute de la diffusion. */
+    /** Encore presentes quand la salle s'est videe, voir finDeLaSalle. */
     jusquauBout: number;
   };
   /** Personnes par provenance. */
@@ -212,17 +247,18 @@ export type Rapport = {
  * croise jamais : une meme personne ne peut pas etre presente deux fois.
  */
 function fusionner(traces: Trace[]): Trace[] {
-  const parPersonne = new Map<string, Trace[]>();
+  const parCle = new Map<string, Trace[]>();
+  const cle = cleDePersonne(traces);
 
   for (const trace of traces) {
-    const siennes = parPersonne.get(trace.visiteur) ?? [];
+    const siennes = parCle.get(cle(trace)) ?? [];
     siennes.push(trace);
-    parPersonne.set(trace.visiteur, siennes);
+    parCle.set(cle(trace), siennes);
   }
 
   const fusionnees: Trace[] = [];
 
-  for (const siennes of parPersonne.values()) {
+  for (const siennes of parCle.values()) {
     const triees = [...siennes].sort(
       (a, b) => Date.parse(a.debut) - Date.parse(b.debut),
     );
@@ -235,11 +271,7 @@ function fusionner(traces: Trace[]): Trace[] {
         Date.parse(suivante.debut) <=
         Date.parse(courante.fin) + BATTEMENT_S * 1000
       ) {
-        const fin = Math.max(
-          Date.parse(courante.fin),
-          Date.parse(suivante.fin),
-        );
-        courante = { ...courante, fin: new Date(fin).toISOString() };
+        courante = reunir(courante, suivante);
         continue;
       }
 
@@ -254,17 +286,38 @@ function fusionner(traces: Trace[]): Trace[] {
 }
 
 /**
- * La pointe simultanee, par balayage des arrivees et des departs.
- *
- * C'est le chiffre qui decrit une audience : le total des visiteurs melange
- * ceux qui sont restes une heure et ceux qui ont ouvert par curiosite.
+ * Deux presences qui n'en font qu'une. Ce que l'une ou l'autre a etabli est
+ * garde : ne reprendre que la premiere perdait le son, le plein ecran et les
+ * coupures notes sur la seconde.
  */
-export function pointeSimultanee(traces: Trace[]): number {
+function reunir(a: Trace, b: Trace): Trace {
+  const derniere = finReelle(b) >= finReelle(a) ? b : a;
+
+  return {
+    ...a,
+    fin: derniere.fin,
+    parti: derniere.parti,
+    mobile: Boolean(a.mobile) || Boolean(b.mobile),
+    son: Boolean(a.son) || Boolean(b.son),
+    plein_ecran: Boolean(a.plein_ecran) || Boolean(b.plein_ecran),
+    coupures: Math.max(a.coupures ?? 0, b.coupures ?? 0),
+    largeur: b.largeur ?? a.largeur,
+    durable: a.durable ?? b.durable,
+  };
+}
+
+/**
+ * Le nombre de presents apres chaque arrivee et chaque depart, dans l'ordre.
+ */
+function paliers(traces: Trace[]): { instant: number; presents: number }[] {
   const mouvements: { instant: number; delta: number }[] = [];
 
   for (const trace of traces) {
-    mouvements.push({ instant: Date.parse(trace.debut), delta: 1 });
-    mouvements.push({ instant: Date.parse(trace.fin), delta: -1 });
+    const debut = Date.parse(trace.debut);
+    mouvements.push({ instant: debut, delta: 1 });
+    // Jamais avant d'etre arrive : une presence de duree nulle sortirait sinon
+    // du compte avant d'y entrer.
+    mouvements.push({ instant: Math.max(finReelle(trace), debut + 1), delta: -1 });
   }
 
   // A instant egal, les departs d'abord : deux spectateurs qui se croisent a la
@@ -272,19 +325,30 @@ export function pointeSimultanee(traces: Trace[]): number {
   mouvements.sort((a, b) => a.instant - b.instant || a.delta - b.delta);
 
   let presents = 0;
-  let pointe = 0;
-
-  for (const { delta } of mouvements) {
+  return mouvements.map(({ instant, delta }) => {
     presents += delta;
-    if (presents > pointe) pointe = presents;
-  }
+    return { instant, presents };
+  });
+}
 
-  return pointe;
+/**
+ * La pointe simultanee, par balayage des arrivees et des departs.
+ *
+ * C'est le chiffre qui decrit une audience : le total des visiteurs melange
+ * ceux qui sont restes une heure et ceux qui ont ouvert par curiosite.
+ */
+export function pointeSimultanee(traces: Trace[]): number {
+  return paliers(traces).reduce((max, p) => Math.max(max, p.presents), 0);
 }
 
 /**
  * Le nombre de presents a chaque minute, du premier arrive au dernier parti,
  * bornes comprises.
+ *
+ * Chaque point est le plus grand nombre atteint pendant sa minute, et non un
+ * releve a la seconde zero : sans cela, quelqu'un reste quarante secondes
+ * n'apparaissait nulle part, et le sommet de la courbe pouvait etre plus bas
+ * que la pointe annoncee juste au-dessus.
  *
  * Les deux bornes, donc un point de plus que la duree en minutes : sans le
  * dernier, la courbe s'arretait juste avant la fin et coupait le decrochage du
@@ -296,20 +360,52 @@ export function courbeParMinute(
   fin: number,
 ): number[] {
   const points = Math.floor((fin - debut) / 60_000) + 1;
+  const marches = paliers(traces);
   const courbe: number[] = [];
 
+  let rang = 0;
+  let presents = 0;
+
   for (let minute = 0; minute < points; minute += 1) {
-    const instant = debut + minute * 60_000;
-    courbe.push(
-      traces.filter(
-        (trace) =>
-          Date.parse(trace.debut) <= instant &&
-          Date.parse(trace.fin) >= instant,
-      ).length,
-    );
+    const ouverture = debut + minute * 60_000;
+
+    // Ceux qui sont deja la quand la minute s'ouvre.
+    while (rang < marches.length && marches[rang].instant <= ouverture) {
+      presents = marches[rang].presents;
+      rang += 1;
+    }
+
+    let sommet = presents;
+
+    while (rang < marches.length && marches[rang].instant < ouverture + 60_000) {
+      presents = marches[rang].presents;
+      sommet = Math.max(sommet, presents);
+      rang += 1;
+    }
+
+    courbe.push(sommet);
   }
 
   return courbe;
+}
+
+/**
+ * Le moment ou la diffusion s'est terminee, vu de la salle.
+ *
+ * Pas le dernier signe recu : une seule personne qui rouvre le lecteur cinq
+ * minutes apres le coup de sifflet suffisait a faire croire que tous les
+ * autres etaient partis avant la fin. C'est donc le dernier instant ou il
+ * restait au moins un quart de la pointe.
+ */
+function finDeLaSalle(traces: Trace[]): number {
+  const seuil = Math.max(1, Math.ceil(pointeSimultanee(traces) / 4));
+  const marches = paliers(traces);
+
+  for (let rang = marches.length - 1; rang > 0; rang -= 1) {
+    if (marches[rang - 1].presents >= seuil) return marches[rang].instant;
+  }
+
+  return marches[0]?.instant ?? 0;
 }
 
 /**
@@ -322,7 +418,9 @@ export function resumer(brutes: Trace[]): Rapport | null {
   const gens = parPersonne(traces);
 
   const debut = Math.min(...gens.map((p) => p.arrivee));
-  const fin = Math.max(...gens.map((p) => p.depart));
+  // Le dernier signe tel qu'il est en base, sans le battement credite : c'est a
+  // cette valeur que la cloture compare les traces arrivees depuis.
+  const fin = Math.max(...traces.map((trace) => Date.parse(trace.fin)));
 
   const visionne = gens.reduce((total, p) => total + p.visionne, 0);
   const minutes = gens.map((p) => p.visionne / 60_000);
@@ -333,7 +431,8 @@ export function resumer(brutes: Trace[]): Rapport | null {
 
   // Encore la a la derniere minute : c'est ce qui distingue celui qui a suivi le
   // match de celui qui est parti a la mi-temps.
-  const jusquauBout = compte((p) => fin - p.depart < 60_000);
+  const terme = finDeLaSalle(traces);
+  const jusquauBout = compte((p) => terme - p.depart < 60_000);
 
   const provenances: Record<string, number> = {};
   const ecrans: Record<string, number> = {};

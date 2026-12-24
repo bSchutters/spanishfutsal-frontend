@@ -29,23 +29,45 @@ const FAMILLES: [RegExp, Provenance][] = [
   ],
 ];
 
-function lire(): Provenance {
+/**
+ * Les navigateurs integres aux applications se nomment eux-memes. Ils arrivent
+ * souvent sans referent : sans ce second indice, un clic depuis une story
+ * Instagram passait pour un lien direct.
+ */
+function applicationDe(navigateur: string): Provenance | null {
+  if (/\bInstagram\b/.test(navigateur)) return "instagram";
+  if (/\bFB(AN|AV|_IAB)\b/.test(navigateur)) return "facebook";
+  return null;
+}
+
+/** La famille d'une visite, d'apres son referent puis son navigateur. */
+export function familleDeProvenance(
+  referent: string,
+  hoteDuSite: string,
+  navigateur: string,
+): Provenance {
   try {
-    const referent = document.referrer;
-    if (!referent) return "direct";
+    if (!referent) return applicationDe(navigateur) ?? "direct";
 
     const hote = new URL(referent).hostname.toLowerCase();
-    if (hote === location.hostname) return "interne";
+    if (hote === hoteDuSite) return "interne";
 
     for (const [motif, famille] of FAMILLES) {
       if (motif.test(hote)) return famille;
     }
 
-    return "autre";
+    return applicationDe(navigateur) ?? "autre";
   } catch {
     return "direct";
   }
 }
+
+const lire = (): Provenance =>
+  familleDeProvenance(
+    document.referrer,
+    location.hostname,
+    navigator.userAgent,
+  );
 
 /** A appeler une fois par page, le plus tot possible. */
 export function noterLaProvenance(): void {

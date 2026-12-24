@@ -46,6 +46,7 @@ function identifiant(): string | null {
 
 /** Ce que le lecteur sait de la seance en cours. */
 export type EtatSpectateur = {
+  /** L'image a demarre et n'est ni en pause ni en panne. */
   enLecture: boolean;
   /** Le son a ete active au moins une fois. */
   son: boolean;
@@ -58,6 +59,8 @@ export type EtatSpectateur = {
 export function useBattementAudience(
   matchId: number | null | undefined,
   etat: EtatSpectateur,
+  /** La balise du lecteur, pour verifier que l'image avance vraiment. */
+  video: React.RefObject<HTMLVideoElement | null>,
 ) {
   // Lu a chaque battement plutot que capture dans l'effet : le son, le plein
   // ecran et les coupures changent en cours de seance, et relier l'effet a
@@ -97,6 +100,9 @@ export function useBattementAudience(
 
     let premier = true;
 
+    // Ou en etait l'image au signe precedent.
+    let position: number | null = null;
+
     const battre = () => {
       if (arrete) return;
 
@@ -104,6 +110,13 @@ export function useBattementAudience(
       // match en travaillant, c'est le regarder. Passe cinq minutes sans
       // revenir, en revanche, c'est un onglet oublie.
       if (cacheDepuis && Date.now() - cacheDepuis > ABSENCE_MAX_MS) return;
+
+      // Une image figee depuis le signe precedent n'est regardee par personne :
+      // flux coupe, reseau perdu. On se tait, et la presence expire d'elle-meme.
+      const actuelle = video.current?.currentTime ?? null;
+      const figee = actuelle !== null && actuelle === position;
+      position = actuelle;
+      if (figee) return;
 
       fetch("/api/live-audience", {
         method: "POST",
@@ -209,5 +222,5 @@ export function useBattementAudience(
       // ferait danser le compteur a chaque coup d'oeil ailleurs.
       partirEtPrevenir();
     };
-  }, [matchId, etat.enLecture]);
+  }, [matchId, etat.enLecture, video]);
 }

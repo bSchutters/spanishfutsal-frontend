@@ -71,7 +71,8 @@ export const LiveAudience: CollectionConfig = {
     {
       // Le dernier battement recu. C'est ce champ qui dit qui est encore la :
       // un spectateur present est un spectateur dont la derniere trace est
-      // fraiche, car un onglet ferme ne previent pas toujours.
+      // fraiche, car un onglet ferme ne previent pas toujours. Quand il previent,
+      // c'est l'heure exacte du depart.
       name: 'fin',
       type: 'date',
       required: true,

@@ -1,4 +1,4 @@
-import { calculerLeRapport } from "./audience";
+import { calculerLeRapport, vuDepuis } from "./audience";
 import type { Rapport } from "./audienceCalculs";
 import { coupDEnvoi, FENETRE_APRES_MS } from "./fenetreDuMatch";
 import { getMatchs } from "./getMatchs";
@@ -17,8 +17,9 @@ import { getPayloadClient } from "./payload";
  * message est parti avec lui.
  *
  * La fin d'une diffusion peut etre constatee deux fois, par le dernier visiteur
- * encore present comme par le rattrapage du matin : la fiche existante suffit a
- * savoir qu'il n'y a plus rien a faire.
+ * encore present comme par le rattrapage du matin. Elle peut aussi l'etre trop
+ * tot, quand la camera s'eteint a la mi-temps : la fiche est donc refaite tant
+ * que des spectateurs ont regarde apres le dernier signe qu'elle connait.
  */
 
 export async function cloturerLaDiffusion(
@@ -38,12 +39,19 @@ export async function cloturerLaDiffusion(
       depth: 0,
     });
 
-    const existant = docs[0] as { id: number | string } | undefined;
+    const existant = docs[0] as
+      | { id: number | string; fin?: string | null }
+      | undefined;
 
-    // Le rapport d'une soiree s'ecrit une fois. Sans cette sortie, chaque
-    // interrogation de la route le recalculerait jusqu'a la fermeture de la
-    // fenetre.
-    if (existant && !options.recalculer) return;
+    // Rien de neuf depuis la fiche : elle ne bouge plus. Sans cette sortie,
+    // chaque interrogation de la route la recalculerait jusqu'a la fermeture de
+    // la fenetre.
+    if (
+      existant &&
+      !options.recalculer &&
+      !(existant.fin && (await vuDepuis(matchId, existant.fin)))
+    )
+      return;
 
     const rapport = await calculerLeRapport(matchId);
     if (!rapport) return;
@@ -91,7 +99,7 @@ export async function cloturerLaDiffusion(
 }
 
 /**
- * Reprend les diffusions passees dont le rapport manque encore.
+ * Reprend les diffusions passees dont le rapport manque ou est incomplet.
  *
  * La cloture normale a lieu quand un visiteur encore present constate que la
  * salle s'est eteinte. Si tout le monde ferme son onglet au coup de sifflet
