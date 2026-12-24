@@ -49,6 +49,11 @@ qui l ont ete.
 Les migrations peuvent aussi porter des donnees initiales : la fonction `up` recoit
 `payload` et `req`, et peut appeler l API locale dans la meme transaction que le SQL.
 
+**Acces public.** Supabase expose le schema `public` par une API et une cle publique.
+Le site ne s en sert pas : la migration `tables_protegees` retire donc tout droit a
+cette cle, sur les tables existantes et sur les suivantes. Payload passe par le role
+`postgres`, qui n est pas concerne.
+
 ## 4. Comment on en est arrive la
 
 Le CLI Payload ne demarrait pas sur ce projet : son binaire chargeait
