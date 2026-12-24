@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { ExternalLink, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { avecReprise } from "@/lib/avecReprise";
 import { useLiveStore } from "@/store/useLiveStore";
 
 /**
@@ -15,11 +16,11 @@ import { useLiveStore } from "@/store/useLiveStore";
  * Le cadre noir tient la place du lecteur le temps qu'il arrive.
  */
 const EnAttente = () => <div className="aspect-video w-full bg-black" />;
-const YoutubePlayer = dynamic(() => import("./youtube-player"), {
+const YoutubePlayer = dynamic(() => avecReprise(() => import("./youtube-player")), {
   ssr: false,
   loading: EnAttente,
 });
-const HlsPlayer = dynamic(() => import("./hls-player"), {
+const HlsPlayer = dynamic(() => avecReprise(() => import("./hls-player")), {
   ssr: false,
   loading: EnAttente,
 });
