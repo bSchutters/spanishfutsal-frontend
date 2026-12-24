@@ -172,6 +172,10 @@ export function useBattementAudience(
     battre();
     const rythme = setInterval(battre, BATTEMENT_S * 1000);
 
+    // Le premier signe part avant la lecture, donc avant de savoir si le son est
+    // passe. Un second, peu apres, le dit aussi pour les visites tres courtes.
+    const confirmation = setTimeout(battre, 5000);
+
     // `pagehide` plutot que `beforeunload` : c'est le seul que Safari mobile
     // declenche a coup sur, et il couvre aussi la mise en cache de la page.
     window.addEventListener("pagehide", annoncerLeDepart);
@@ -192,6 +196,7 @@ export function useBattementAudience(
     return () => {
       arrete = true;
       clearInterval(rythme);
+      clearTimeout(confirmation);
       document.removeEventListener("visibilitychange", surRetour);
       window.removeEventListener("pagehide", annoncerLeDepart);
 

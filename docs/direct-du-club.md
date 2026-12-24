@@ -248,6 +248,9 @@ apres le dernier signe qu'il connait, pendant la fenetre puis par le rattrapage
 du matin, qui remonte sur trois jours. C'est arrive le 18 decembre 2026, ou le
 rapport s'est ecrit a la quarante-cinquieme minute.
 
+Depuis que le direct demarre avec le son (PR 51), la part de « son active » ne se
+compare plus a celle des soirees precedentes.
+
 ### Reconnaitre quelqu'un d'un match a l'autre
 
 Seulement apres un « oui », dans le bandeau du site ou sous le lecteur. Le numero
