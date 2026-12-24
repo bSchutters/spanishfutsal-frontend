@@ -153,6 +153,8 @@ export default function HlsPlayer({ url }: { url: string }) {
   const essais = useRef(0);
   // L'instant de la mise en pause, ou null si la lecture est demandee.
   const pauseDepuis = useRef<number | null>(null);
+  // Vrai si c'est la personne qui a appuye sur pause, et non son telephone.
+  const pauseVoulue = useRef(false);
 
   /** Rebranche tout de suite, sur l'adresse la plus fraiche connue. */
   const rebrancher = useCallback(() => {
@@ -292,8 +294,28 @@ export default function HlsPlayer({ url }: { url: string }) {
       pauseDepuis.current ??= Date.now();
     };
 
+    // Un telephone qu'on verrouille ou une appli qu'on ouvre met la video en
+    // pause tout seul. Au retour, le match reprend sans rien demander ; une
+    // pause voulue, elle, reste une pause.
+    let pauseDuTelephone = false;
+    const surVisibilite = () => {
+      const depuis = pauseDepuis.current;
+
+      if (document.hidden) {
+        // Selon le navigateur, la pause arrive juste avant ou apres.
+        pauseDuTelephone =
+          !pauseVoulue.current &&
+          (depuis === null || Date.now() - depuis < 1_000);
+        return;
+      }
+
+      if (pauseDuTelephone && depuis !== null) lancerOuCouperLeSon(element);
+      pauseDuTelephone = false;
+    };
+
     const surLecture = () => {
       const depuis = pauseDepuis.current;
+      pauseVoulue.current = false;
       pauseDepuis.current = null;
       bougeA = Date.now();
       if (depuis !== null && Date.now() - depuis > PAUSE_LONGUE_MS) {
@@ -339,6 +361,7 @@ export default function HlsPlayer({ url }: { url: string }) {
       }
     }, 1_000);
 
+    document.addEventListener("visibilitychange", surVisibilite);
     element.addEventListener("pause", surPause);
     element.addEventListener("play", surLecture);
     element.addEventListener("ended", reprendre);
@@ -346,12 +369,13 @@ export default function HlsPlayer({ url }: { url: string }) {
 
     return () => {
       clearInterval(surveiller);
+      document.removeEventListener("visibilitychange", surVisibilite);
       element.removeEventListener("pause", surPause);
       element.removeEventListener("play", surLecture);
       element.removeEventListener("ended", reprendre);
       element.removeEventListener("error", surErreur);
     };
-  }, [rebrancher, reprendre, reveiller]);
+  }, [rebrancher, reprendre, reveiller, lancerOuCouperLeSon]);
 
   // Un minuteur de reprise ne doit pas survivre a la fermeture du lecteur.
   useEffect(
@@ -409,6 +433,7 @@ export default function HlsPlayer({ url }: { url: string }) {
     if (element.paused) {
       revenirAuDirect();
     } else {
+      pauseVoulue.current = true;
       element.pause();
     }
   }, [revenirAuDirect]);

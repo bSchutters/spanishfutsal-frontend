@@ -118,7 +118,8 @@ perdre l'image, et le lecteur doit survivre aux deux.
 - **Le spectateur met en pause, verrouille son telephone ou change d'onglet.**
   Au-dela de douze secondes, ce qu'il avait en memoire est perime : la reprise se
   rebranche a neuf, sur une adresse fraiche, au bord du direct. Tant qu'il est en
-  pause, rien ne repart dans son dos.
+  pause, rien ne repart dans son dos. Si c'est le telephone qui a mis en pause
+  (verrouillage, autre application), le match reprend seul au retour.
 - **Le reseau de la salle lache.** Le lecteur reste ouvert, dit que la diffusion
   est coupee, et repart seul quand elle revient. Il attend au plus tard jusqu'a
   soixante-cinq minutes apres le coup d'envoi (`ATTENTE_IMAGE_MS` : une heure de
