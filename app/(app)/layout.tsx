@@ -17,8 +17,8 @@ import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
 /**
  * Execute avant le premier rendu, comme le script du theme : si la personne a
- * deja repondu au bandeau de mesure d'audience sur cet appareil, par oui ou par
- * non, <html> recoit la classe
+ * deja ferme le bandeau des cookies sur cet appareil, ou refuse d'etre reconnue,
+ * <html> recoit la classe
  * `mesure-lue` et le bandeau, present dans le HTML, reste invisible jusqu'a ce
  * que React le retire. Sans cela il clignoterait chez tout le monde a chaque
  * page. Le stockage peut etre refuse (navigation privee stricte) : on ne fait

@@ -121,7 +121,7 @@ export async function listerLesMoments(matchId: number): Promise<Moment[]> {
   return docs.map(({ id, genre, instant }) => ({ id, genre, instant }) as Moment);
 }
 
-/** La fidelite de ceux qui ont accepte d'etre reconnus, sur ces diffusions. */
+/** La fidelite de ceux qu'un numero permet de reconnaitre, sur ces diffusions. */
 export async function lireLaFidelite(diffusions: Diffusion[]): Promise<Fidelite> {
   const payload = await getPayloadClient();
   const { docs } = await payload.find({

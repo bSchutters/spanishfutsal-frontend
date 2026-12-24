@@ -92,7 +92,7 @@ function PanneauFidelite({ fidelite }: { fidelite: Fidelite }) {
   return (
     <Panneau
       titre="Fidélité"
-      description={`Sur ${fidelite.reconnus.toLocaleString("fr-BE")} personnes qui ont accepté d'être reconnues.`}
+      description={`Sur ${fidelite.reconnus.toLocaleString("fr-BE")} personnes reconnues d'un match à l'autre.`}
     >
       <ul className="divide-y divide-border">
         {lignes.map(([libelle, valeur]) => (

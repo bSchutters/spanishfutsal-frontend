@@ -9,9 +9,9 @@
  * par le serveur du site echappe a cette regle.
  */
 
-/** La reponse au bandeau : « oui » ou « non ». */
+/** « oui » quand le bandeau a ete lu, « non » apres un refus. */
 export const COOKIE_REPONSE = "uda-mesure";
-/** Le numero tire au hasard, seulement apres un « oui ». */
+/** Le numero tire au hasard, absent apres un refus. */
 export const COOKIE_VISITEUR = "uda-visiteur-durable";
 
 /** Treize mois, renouveles a chaque visite. */

@@ -36,7 +36,7 @@ export type Trace = {
   plein_ecran?: boolean | null;
   source?: string | null;
   coupures?: number | null;
-  /** Identite qui survit a la fermeture du navigateur, si elle a ete acceptee. */
+  /** Identite qui survit a la fermeture du navigateur, sauf refus. */
   durable?: string | null;
 };
 
@@ -65,7 +65,7 @@ type Personne = {
  *
  * L'identifiant de session change a chaque nouvel onglet : quelqu'un qui ferme
  * le site et revient par le lien d'Instagram comptait pour deux. Quand la
- * personne a accepte d'etre reconnue, son identite durable les reunit. Les
+ * personne peut etre reconnue, son identite durable les reunit. Les
  * autres restent comptees par onglet, faute de pouvoir faire mieux sans leur
  * accord.
  *
@@ -126,7 +126,7 @@ function parPersonne(traces: Trace[]): Personne[] {
     deja.pleinEcran = deja.pleinEcran || Boolean(trace.plein_ecran);
     deja.coupures = Math.max(deja.coupures, trace.coupures ?? 0);
     deja.largeur = trace.largeur ?? deja.largeur;
-    // Le bandeau de mesure peut etre ferme en cours de match : l'identite
+    // Le numero peut etre cree en cours de match : l'identite
     // arrive alors sur une presence et pas sur les precedentes.
     deja.durable = deja.durable ?? trace.durable ?? null;
   }
@@ -215,7 +215,7 @@ export type Rapport = {
   provenances: Record<string, number>;
   /** Personnes par famille d'ecran. */
   ecrans: Record<string, number>;
-  /** Personnes ayant ferme le bandeau, donc reconnaissables d'un match a l'autre. */
+  /** Personnes reconnaissables d'un match a l'autre. */
   avecIdentite: number;
   /**
    * Parmi elles, celles deja vues a une diffusion precedente. Vaut null quand la

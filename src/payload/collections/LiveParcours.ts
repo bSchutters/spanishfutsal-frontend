@@ -8,7 +8,7 @@ import { isAdmin } from '../access'
  * bandeau, qui a clique, qui n'a jamais eu l'image, et dans quelles conditions.
  *
  * L'appareil, la ville et le lien suivi restent grossiers et valent pour tous.
- * Seule l'identite durable, qui relie deux visites, attend un accord. L'adresse
+ * Seule l'identite durable, qui relie deux visites, se refuse. L'adresse
  * IP n'est jamais enregistree ici.
  */
 export const LiveParcours: CollectionConfig = {

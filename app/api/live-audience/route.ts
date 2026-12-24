@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     const mesures = {
       // Le meme format que l'identifiant de session : tire au hasard, et rien
-      // d'autre. Absent tant que le bandeau de mesure n'a pas ete ferme.
+      // d'autre. Absent apres un refus.
       durable: VISITEUR_VALIDE.test(durable) ? durable : null,
       mobile: Boolean(corps?.mobile),
       son: Boolean(corps?.son),

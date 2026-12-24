@@ -253,8 +253,8 @@ compare plus a celle des soirees precedentes.
 
 ### Reconnaitre quelqu'un d'un match a l'autre
 
-Seulement apres un « oui », dans le bandeau du site ou sous le lecteur. Le numero
-est garde deux fois : dans le navigateur, et dans un cookie pose par le serveur
+Le bandeau informe, sans demander : un numero tire au hasard est cree a la
+premiere visite, sauf refus sur /confidentialite. Il est garde deux fois : dans le navigateur, et dans un cookie pose par le serveur
 (`/api/mesure`). Le second est la raison pour laquelle ca marche : Safari efface
 au bout de sept jours sans visite ce qu'un script a ecrit, et la plupart des
 matchs sont plus espaces que cela.
@@ -270,7 +270,7 @@ retard du lecteur sur le bord du flux. Ce retard ne comprend pas celui de la
 camera et du diffuseur, que rien ne permet de mesurer.
 
 Le systeme, le navigateur, le type de connexion, la ville et le lien suivi sont
-notes pour tous, par grandes familles : un « non » ne retire que le numero qui
+notes pour tous, par grandes familles : un refus ne retire que le numero qui
 relie deux visites, donc la fidelite, pas ces repartitions. La ville vient de l'en-tete
 `x-vercel-ip-city` ; l'adresse IP n'est pas enregistree dans la fiche. Le lien est le mot place
 apres `?de=` dans les adresses partagees (`/?de=story`) : le Hub en propose, tout

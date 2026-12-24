@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { renouvelerLaReponse } from "@/lib/identiteDurable";
+import { entretenirLIdentite } from "@/lib/identiteDurable";
 import { noterLeBandeau, noterLOuverture } from "@/lib/parcours";
 import { useLiveStore } from "@/store/useLiveStore";
 
@@ -15,7 +15,7 @@ import { useLiveStore } from "@/store/useLiveStore";
  * chiffres.
  */
 export default function SuiviDuDirect() {
-  useEffect(() => renouvelerLaReponse(), []);
+  useEffect(() => entretenirLIdentite(), []);
 
   const matchId = useLiveStore((s) => (s.live?.hlsUrl ? (s.live.match?.id ?? null) : null));
   const lecteurOuvert = useLiveStore((s) => s.lecture?.mode === "hls");

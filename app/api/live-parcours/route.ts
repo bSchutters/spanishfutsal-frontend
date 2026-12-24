@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       attente: parcours.attente,
       pannes: parcours.pannes,
       retard: parcours.retard,
-      // Seul ce numero relie deux visites : il n'existe qu'apres un « oui ». Le
+      // Seul ce numero relie deux visites : il est absent apres un refus. Le
       // reste ne decrit qu'un onglet, par grandes familles, et vaut pour tous.
       durable: parcours.durable,
       systeme: systemeDe(agent),

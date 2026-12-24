@@ -316,8 +316,7 @@ export async function calculerLeRapport(
 /**
  * Combien de ces spectateurs avaient deja regarde une diffusion precedente.
  *
- * Ne concerne que ceux qui ont ferme le bandeau de mesure : les autres sont
- * comptes mais pas reconnus, et c'est le fonctionnement voulu. Rend null quand
+ * Ceux qui ont refuse d'etre reconnus sont comptes sans l'etre. Rend null quand
  * personne n'est reconnaissable, pour ne pas annoncer zero fidele la ou la
  * question n'a simplement pas de reponse.
  */

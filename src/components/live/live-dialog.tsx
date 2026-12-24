@@ -6,7 +6,6 @@ import { ExternalLink, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useLiveStore } from "@/store/useLiveStore";
-import QuestionMesure from "./question-mesure";
 
 /**
  * Les deux lecteurs, importes a part. Cette surimpression est dans le gabarit,
@@ -172,8 +171,6 @@ export default function LiveDialog() {
           </a>
         )}
       </div>
-
-      {lecture.mode === "hls" && <QuestionMesure />}
     </dialog>
   );
 }

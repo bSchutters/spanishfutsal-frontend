@@ -6,7 +6,7 @@ import Link from "next/link";
 export const metadata = metadataDePage({
   title: "Confidentialité | UD Asturiana",
   description:
-    "Ce que le site d'UD Asturiana enregistre et comment changer votre choix pour la mesure d'audience.",
+    "Les cookies et les données sur le site d'UD Asturiana.",
   path: "/confidentialite",
 });
 
@@ -37,12 +37,18 @@ export default function Confidentialite() {
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className={titre}>La mesure d&apos;audience</h2>
+          <h2 className={titre}>Les cookies</h2>
           <p className={texte}>
-            Le site mesure sa fréquentation de façon anonyme. Avec votre
-            accord, un identifiant anonyme reste sur cet appareil pour
-            reconnaître les visites qui reviennent. Sans votre accord, il
-            n&apos;est jamais créé.
+            Pour son bon fonctionnement et ses statistiques, le site utilise
+            des cookies. L&apos;un d&apos;eux garde un numéro tiré au hasard,
+            qui compte les visites qui reviennent sans dire qui vous êtes.
+          </p>
+          <p className={texte}>
+            Pour plus d&apos;infos ou pour vous y opposer, écrivez à{" "}
+            <a href="mailto:contact@udasturiana.be" className={lien}>
+              contact@udasturiana.be
+            </a>
+            , ou désactivez-le directement ici.
           </p>
           <ChoixMesure />
         </section>
