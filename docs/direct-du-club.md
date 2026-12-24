@@ -118,6 +118,18 @@ le bouton « Activer le son » s'affiche. La « part de son active » du rapport
 donc aussi ceux qui n'ont rien eu a toucher : elle ne se compare pas aux soirees
 d'avant.
 
+## Une connexion lente
+
+La liste de lecture observee ne propose qu'une seule qualite : le lecteur n'a rien
+vers quoi descendre quand le debit manque. Si leur flux en proposait plusieurs,
+hls.js choisirait seul.
+
+Le lecteur sait en revanche de quel cote vient le probleme : un morceau qui met
+plus longtemps a arriver qu'a etre regarde, c'est la connexion de la personne, et
+une phrase le lui dit (`src/lib/connexion.ts`). Quand c'est la salle qui n'envoie
+plus rien, les morceaux recus arrivent vite, et la phrase ne sort pas. La lecture
+native d'Apple ne donne pas cette mesure : rien ne s'y affiche.
+
 ## Les pauses et les coupures
 
 La camera du club ne se coupe jamais, mi-temps comprise. Il reste deux facons de

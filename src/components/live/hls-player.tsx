@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { usePleinEcranDeSecours } from "@/hooks/usePleinEcranDeSecours";
 import { useBattementAudience } from "@/hooks/useBattementAudience";
 import { useEcranAllume } from "@/hooks/useEcranAllume";
+import { avecReprise } from "@/lib/avecReprise";
+import { suivreLaConnexion } from "@/lib/connexion";
 import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/useLiveStore";
 import { PointDirect } from "./point-direct";
@@ -50,6 +52,15 @@ const PAUSE_LONGUE_MS = 12_000;
 // un flux mort que personne n'a signale.
 const IMMOBILE_MS = 12_000;
 
+// Le meme delai quand un morceau du match est encore en train d'arriver. Sur une
+// connexion lente, rebrancher jetterait ce qui est deja telecharge, et l'image ne
+// viendrait jamais.
+const IMMOBILE_EN_CHARGEMENT_MS = 40_000;
+
+// Distance au bord du direct pour une lecture native. Se placer tout au bord,
+// c'est n'avoir aucune avance : l'image s'arrete aussitot pour charger.
+const RECUL_DU_BORD_S = 8;
+
 // Duree de lecture sans accroc a partir de laquelle la panne est oubliee.
 const LECTURE_STABLE_MS = 30_000;
 
@@ -72,6 +83,19 @@ function lancer(element: HTMLVideoElement, surInterdit?: () => void) {
   });
 }
 
+/**
+ * Ou se placer pour etre en direct tout en gardant un peu d'avance.
+ *
+ * hls.js connait ce point ; en lecture native, on recule de quelques secondes
+ * depuis le bord. A n'appeler que si `seekable` n'est pas vide.
+ */
+function pointDuDirect(element: HTMLVideoElement, instance: Hls | null): number {
+  const { seekable } = element;
+  const recule = seekable.end(seekable.length - 1) - RECUL_DU_BORD_S;
+
+  return Math.max(seekable.start(0), instance?.liveSyncPosition ?? recule);
+}
+
 type FabriqueHls = typeof Hls;
 
 let bibliotheque: Promise<FabriqueHls | null> | null = null;
@@ -86,9 +110,13 @@ let bibliotheque: Promise<FabriqueHls | null> | null = null;
  */
 function chargerHls(): Promise<FabriqueHls | null> {
   if (!bibliotheque) {
-    bibliotheque = import("hls.js/light")
+    bibliotheque = avecReprise(() => import("hls.js/light"))
       .then((module) => module.default)
-      .catch(() => null);
+      .catch(() => {
+        // Ne pas retenir l'echec : le prochain rebranchement redemandera.
+        bibliotheque = null;
+        return null;
+      });
   }
 
   return bibliotheque;
@@ -158,6 +186,10 @@ export default function HlsPlayer({ url }: { url: string }) {
   const pauseDepuis = useRef<number | null>(null);
   // Vrai si c'est la personne qui a appuye sur pause, et non son telephone.
   const pauseVoulue = useRef(false);
+  // Depuis quand un morceau du match est en cours de telechargement, ou null.
+  const chargeDepuis = useRef<number | null>(null);
+  // Le debit de la personne, juge sur les morceaux recus (voir connexion.ts).
+  const [connexionLente, setConnexionLente] = useState(false);
 
   /** Rebranche tout de suite, sur l'adresse la plus fraiche connue. */
   const rebrancher = useCallback(() => {
@@ -214,6 +246,8 @@ export default function HlsPlayer({ url }: { url: string }) {
     if (!element) return;
 
     let annule = false;
+    const suivi = suivreLaConnexion();
+    chargeDepuis.current = null;
 
     const demarrer = async () => {
       const Hls = await chargerHls();
@@ -231,6 +265,15 @@ export default function HlsPlayer({ url }: { url: string }) {
         instance.on(Hls.Events.ERROR, (_evenement, incident) => {
           if (!annule && incident?.fatal) reprendre();
         });
+        instance.on(Hls.Events.FRAG_LOADING, () => {
+          chargeDepuis.current = Date.now();
+        });
+        instance.on(Hls.Events.FRAG_LOADED, (_evenement, { frag }) => {
+          chargeDepuis.current = null;
+          if (annule) return;
+          const { start, end } = frag.stats.loading;
+          setConnexionLente(suivi.recu(end - start, frag.duration * 1_000));
+        });
         instance.on(Hls.Events.MANIFEST_PARSED, () => {
           if (!annule && pauseDepuis.current === null) lancerOuCouperLeSon(element);
         });
@@ -243,6 +286,12 @@ export default function HlsPlayer({ url }: { url: string }) {
       if (element.canPlayType("application/vnd.apple.mpegurl")) {
         element.src = adresse.current;
         lancerOuCouperLeSon(element);
+        return;
+      }
+
+      // La bibliotheque n'est pas arrivee : c'est le reseau, on y reviendra.
+      if (!Hls) {
+        reprendre();
         return;
       }
 
@@ -361,7 +410,16 @@ export default function HlsPlayer({ url }: { url: string }) {
         return;
       }
 
-      if (maintenant - bougeA > IMMOBILE_MS) {
+      // Rien n'avance et le morceau suivant traine : inutile d'attendre sa fin
+      // pour dire que la connexion ne suit pas.
+      const attend = chargeDepuis.current;
+      if (attend !== null && maintenant - attend > 10_000) {
+        setConnexionLente(true);
+      }
+
+      const patience =
+        chargeDepuis.current !== null ? IMMOBILE_EN_CHARGEMENT_MS : IMMOBILE_MS;
+      if (maintenant - bougeA > patience) {
         bougeA = maintenant;
         reprendre();
       }
@@ -405,7 +463,7 @@ export default function HlsPlayer({ url }: { url: string }) {
     const debut = element.seekable.start(0);
 
     if (element.currentTime < debut || element.currentTime > bord) {
-      element.currentTime = bord;
+      element.currentTime = pointDuDirect(element, lecteur.current);
     }
   }, []);
 
@@ -418,7 +476,7 @@ export default function HlsPlayer({ url }: { url: string }) {
     // lecture est demandee quand meme : c'est elle qui fait rebrancher, et sans
     // elle le bouton restait sans effet.
     if (element.seekable.length) {
-      element.currentTime = element.seekable.end(element.seekable.length - 1);
+      element.currentTime = pointDuDirect(element, lecteur.current);
     }
     lancer(element);
   }, []);
@@ -569,6 +627,17 @@ export default function HlsPlayer({ url }: { url: string }) {
             className="size-8 animate-spin rounded-full border-2 border-white/25 border-t-spanish-accent-2"
           />
         </div>
+      )}
+
+      {/* Dit sans couvrir l'image : l'ecran de panne laisserait croire que la
+          diffusion est en cause, alors que c'est la connexion de la personne. */}
+      {connexionLente && !erreur && !enPanne && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-x-0 bottom-14 z-20 mx-auto w-fit max-w-[90%] rounded-md bg-black/80 px-3 py-1.5 text-center text-xs font-semibold sm:bottom-20 sm:text-sm"
+        >
+          Votre connexion est lente, l&apos;image peut se couper.
+        </p>
       )}
 
       {pret && !erreur && muet && (
