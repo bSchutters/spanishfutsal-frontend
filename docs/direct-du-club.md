@@ -49,6 +49,10 @@ pendant la rencontre : l'affluence ne change donc rien a ce que ca coute.
 Elle repond `{"live":false,...}` quand rien ne diffuse, et sinon l'adresse du
 flux, l'affiche de la rencontre et le nombre de spectateurs.
 
+**Le lien de la salle ne se publie pas.** Leur API rend, a qui connait
+l'identifiant, l'adresse signee par laquelle la camera envoie le flux. La route du
+direct ne le donne donc pas au navigateur.
+
 ## Leur API
 
     GET https://cloud.xbotgo.net/api/core/api/live/room/user/task/detail/{roomId}
@@ -120,9 +124,11 @@ d'avant.
 
 ## Une connexion lente
 
-La liste de lecture observee ne propose qu'une seule qualite : le lecteur n'a rien
-vers quoi descendre quand le debit manque. Si leur flux en proposait plusieurs,
-hls.js choisirait seul.
+La salle ne rend qu'une adresse HLS, dans une seule qualite : 1080p, 30 images par
+seconde, 2,5 Mbit/s (releve dans leur API le 24 decembre 2026, champ `extra` de la
+salle, pour le match de la veille). Le lecteur n'a donc rien vers quoi descendre
+quand le debit manque. Si leur flux proposait plusieurs qualites, hls.js choisirait
+seul.
 
 Le lecteur sait en revanche de quel cote vient le probleme : un morceau qui met
 plus longtemps a arriver qu'a etre regarde, c'est la connexion de la personne, et

@@ -315,7 +315,9 @@ export async function GET() {
       return NextResponse.json(
         {
           live: true,
-          url: current.liveLink || reglages.salle,
+          // Pas le lien de la salle : le lecteur ne s'en sert pas, et leur API
+          // rend a qui le connait l'adresse par laquelle la camera envoie.
+          url: '',
           hlsUrl: diffusion.hlsUrl,
           videoId: null,
           // Nos spectateurs, et non les leurs : leur compteur decrit les gens
