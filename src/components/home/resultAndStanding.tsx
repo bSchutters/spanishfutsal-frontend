@@ -103,13 +103,14 @@ export default function ResultAndStanding({
             />
           </div>
           <div className="flex gap-2 items-center justify-center w-full">
-            {/* Un nom de salle peut etre long : il passe a la ligne dans son
-                etiquette au lieu de pousser la page en largeur. Sans salle
-                connue, pas d'epingle seule. */}
+            {/* Un nom de salle peut etre long : il passe a la ligne en deux
+                moities equilibrees. L'epingle est dans le texte, sinon elle
+                reste seule au bord de l'etiquette. Sans salle connue, pas
+                d'epingle seule. */}
             {lastFinishedMatch.venueName ? (
-              <Badge variant="spanishGold" className="h-auto max-w-full shrink whitespace-normal text-center">
-                <MapPin className="shrink-0" />
-                <p className="min-w-0 text-sm font-semibold break-words">
+              <Badge variant="spanishGold" className="h-auto max-w-full shrink whitespace-normal py-1 text-center">
+                <p className="min-w-0 text-xs font-semibold text-balance break-words sm:text-sm">
+                  <MapPin className="me-1 inline-block size-3 align-[-0.1em]" />
                   {lastFinishedMatch.venueName}
                 </p>
               </Badge>
