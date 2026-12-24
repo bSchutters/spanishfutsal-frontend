@@ -7,9 +7,9 @@ import { isAdmin } from '../access'
  * `live-audience` dit qui a regarde. Cette collection dit le reste : qui a vu le
  * bandeau, qui a clique, qui n'a jamais eu l'image, et dans quelles conditions.
  *
- * L'appareil, la ville et le lien suivi ne sont remplis que chez ceux qui ont
- * accepte la mesure : la route les laisse vides sinon. L'adresse IP n'est jamais
- * enregistree ici.
+ * L'appareil, la ville et le lien suivi restent grossiers et valent pour tous.
+ * Seule l'identite durable, qui relie deux visites, attend un accord. L'adresse
+ * IP n'est jamais enregistree ici.
  */
 export const LiveParcours: CollectionConfig = {
   slug: 'live-parcours',

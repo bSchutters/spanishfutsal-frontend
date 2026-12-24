@@ -47,14 +47,14 @@ export async function POST(request: NextRequest) {
       attente: parcours.attente,
       pannes: parcours.pannes,
       retard: parcours.retard,
-      // Ce qui decrit la personne ou son appareil attend son accord. S'il est
-      // retire en cours de match, la fiche se vide au prochain envoi.
+      // Seul ce numero relie deux visites : il n'existe qu'apres un « oui ». Le
+      // reste ne decrit qu'un onglet, par grandes familles, et vaut pour tous.
       durable: parcours.durable,
-      systeme: parcours.durable ? systemeDe(agent) : null,
-      navigateur: parcours.durable ? navigateurDe(agent) : null,
-      connexion: parcours.durable ? parcours.connexion : null,
-      ville: parcours.durable ? villeDe(request) : null,
-      lien: parcours.durable ? parcours.lien : null,
+      systeme: systemeDe(agent),
+      navigateur: navigateurDe(agent),
+      connexion: parcours.connexion,
+      ville: villeDe(request),
+      lien: parcours.lien,
     }
 
     const { docs } = await payload.find({

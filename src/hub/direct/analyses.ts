@@ -50,8 +50,6 @@ export type ResumeDuParcours = {
   /** Spectateurs ayant subi au moins une coupure de dix secondes. */
   avecPanne: number;
   retard: number | null;
-  /** Ceux qui ont accepte la mesure : la base des repartitions ci-dessous. */
-  reconnus: number;
   systemes: Record<string, number>;
   navigateurs: Record<string, number>;
   /** Vide le plus souvent : seul Android le dit. */
@@ -70,7 +68,6 @@ export function resumerLeParcours(lignes: Parcours[]): ResumeDuParcours | null {
   const aEuLImage = (g: Parcours[]) => ouvertures(g).some((o) => o.image);
 
   const spectateurs = gens.filter(aEuLImage);
-  const reconnus = gens.filter((g) => g.some((p) => p.durable));
 
   const delais = lignes
     .flatMap((p) => p.ouvertures ?? [])
@@ -106,12 +103,11 @@ export function resumerLeParcours(lignes: Parcours[]): ResumeDuParcours | null {
       : 0,
     avecPanne: spectateurs.filter((g) => somme(g, "pannes") > 0).length,
     retard: mediane(lignes.flatMap((p) => (typeof p.retard === "number" ? [p.retard] : []))),
-    reconnus: reconnus.length,
-    systemes: compter(reconnus, "systeme"),
-    navigateurs: compter(reconnus, "navigateur"),
-    connexions: compter(reconnus, "connexion"),
-    villes: compter(reconnus, "ville"),
-    liens: compter(reconnus, "lien"),
+    systemes: compter(gens, "systeme"),
+    navigateurs: compter(gens, "navigateur"),
+    connexions: compter(gens, "connexion"),
+    villes: compter(gens, "ville"),
+    liens: compter(gens, "lien"),
     sansImage,
   };
 }

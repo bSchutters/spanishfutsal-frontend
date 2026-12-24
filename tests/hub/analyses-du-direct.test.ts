@@ -55,7 +55,6 @@ describe("du bandeau a l'image", () => {
   it("dit avec quoi l'image n'est jamais venue", () => {
     expect(r.sansImage).toEqual({ "iPhone, Appli Instagram": 1 });
     expect(r.villes).toEqual({ Bruxelles: 1 });
-    expect(r.reconnus).toBe(2);
   });
 
   it("ne dit rien sans donnees", () => {

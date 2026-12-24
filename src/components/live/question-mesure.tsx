@@ -19,8 +19,7 @@ export default function QuestionMesure() {
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-white/10 px-4 py-3">
       <p className="min-w-[14rem] flex-1 text-xs leading-snug">
-        On peut vous reconnaître d&apos;un match à l&apos;autre, avec votre type d&apos;appareil et votre ville ? Ça nous aide à
-        améliorer nos directs.
+        On peut se souvenir de cet appareil pour nos statistiques ?
       </p>
       <div className="flex shrink-0 gap-2">
         <Button type="button" variant="spanishGold" size="sm" onClick={refuserLAccord} className="text-[0.7rem]">

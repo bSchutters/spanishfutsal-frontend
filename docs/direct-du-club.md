@@ -266,8 +266,9 @@ vu, chaque clic sur Regarder et l'image qui a suivi ou non, temps de coupure,
 retard du lecteur sur le bord du flux. Ce retard ne comprend pas celui de la
 camera et du diffuseur, que rien ne permet de mesurer.
 
-Le systeme, le navigateur, le type de connexion, la ville et le lien suivi ne
-sont ecrits que chez ceux qui ont dit oui. La ville vient de l'en-tete
+Le systeme, le navigateur, le type de connexion, la ville et le lien suivi sont
+notes pour tous, par grandes familles : un « non » ne retire que le numero qui
+relie deux visites, donc la fidelite, pas ces repartitions. La ville vient de l'en-tete
 `x-vercel-ip-city` ; l'adresse IP n'est pas enregistree dans la fiche. Le lien est le mot place
 apres `?de=` dans les adresses partagees (`/?de=story`) : le Hub en propose, tout
 autre mot marche aussi.

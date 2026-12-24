@@ -188,7 +188,6 @@ export default async function PageDiffusion({
     ...(soiree?.moments ?? []).map((m) => ({ instant: m.instant, libelle: REPERES[m.genre] })),
   ];
 
-  const parmi = parcours ? `Parmi les ${nombre(parcours.reconnus)} visiteurs qui ont accepté la mesure.` : undefined;
   const aDesLignes = (compte: Record<string, number>) => Object.keys(compte).length > 0;
 
   const quand = diffusion.debut
@@ -388,13 +387,13 @@ export default async function PageDiffusion({
         ) : null}
 
         {parcours && aDesLignes(parcours.systemes) ? (
-          <Panneau titre="Avec quel appareil" description={parmi}>
+          <Panneau titre="Avec quel appareil">
             <Repartition compte={parcours.systemes} />
           </Panneau>
         ) : null}
 
         {parcours && aDesLignes(parcours.navigateurs) ? (
-          <Panneau titre="Avec quel navigateur" description={parmi}>
+          <Panneau titre="Avec quel navigateur">
             <Repartition compte={parcours.navigateurs} />
           </Panneau>
         ) : null}
@@ -416,7 +415,7 @@ export default async function PageDiffusion({
         ) : null}
 
         {parcours && aDesLignes(parcours.liens) ? (
-          <Panneau titre="Par quel lien" description={parmi}>
+          <Panneau titre="Par quel lien">
             <Repartition compte={parcours.liens} />
           </Panneau>
         ) : null}
